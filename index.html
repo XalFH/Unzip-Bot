@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+q<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -8,11 +8,14 @@
   <style>
     :root {
       --bg: #070b14;
-      --card: rgba(17, 24, 39, 0.82);
+      --card: rgba(17, 24, 39, 0.84);
+      --card-hover: rgba(24, 34, 54, 0.94);
       --border: rgba(99, 102, 241, 0.28);
       --accent: #6366f1;
       --accent-2: #06b6d4;
       --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -27,15 +30,67 @@
       padding: 28px 16px 60px;
     }
 
-    .container { max-width: 840px; margin: 0 auto; }
+    .container { max-width: 880px; margin: 0 auto; }
 
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: #e2e8f0;
+    }
+
+    .brand i {
+      color: var(--accent-2);
+      font-size: 18px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.75);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .ghost-btn:hover {
+      border-color: var(--accent-2);
+      background: rgba(30, 41, 59, 0.9);
+      transform: translateY(-1px);
+    }
+
+    /* Hero Card */
     .hero {
       background: var(--card);
       backdrop-filter: blur(16px);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 24px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
       display: flex;
       flex-wrap: wrap;
@@ -44,29 +99,29 @@
       gap: 16px;
     }
 
-    .hero-left { flex: 1; min-width: 240px; }
+    .hero-left { flex: 1; min-width: 250px; }
 
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       padding: 5px 12px;
       border-radius: 999px;
       background: linear-gradient(90deg, rgba(99, 102, 241, 0.22), rgba(6, 182, 212, 0.22));
-      border: 1px solid rgba(99, 102, 241, 0.4);
+      border: 1px solid rgba(99, 102, 241, 0.42);
       color: #a5b4fc;
-      margin-bottom: 10px;
+      margin-bottom: 11px;
     }
 
     .hero h1 {
       font-size: 21px;
       font-weight: 700;
       word-break: break-word;
-      margin-bottom: 10px;
+      margin-bottom: 11px;
     }
 
     .meta-row {
@@ -77,7 +132,13 @@
       color: var(--muted);
     }
 
-    .meta-row span i { color: var(--accent-2); margin-right: 6px; }
+    .meta-row span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .meta-row span i { color: var(--accent-2); }
 
     .zip-all-btn {
       display: inline-flex;
@@ -94,16 +155,24 @@
       transition: transform 0.15s, opacity 0.2s;
     }
 
-    .zip-all-btn:hover { transform: translateY(-2px); opacity: 0.94; }
+    .zip-all-btn:hover { transform: translateY(-2px); opacity: 0.95; }
 
-    .search-box { margin-bottom: 16px; position: relative; }
+    /* Controls Bar: Search + Sort */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .search-box { position: relative; }
 
     .search-box input {
       width: 100%;
-      padding: 13px 16px 13px 42px;
+      padding: 12px 38px 12px 40px;
       border-radius: 12px;
       border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       color: var(--text);
       font-size: 14px;
       outline: none;
@@ -112,14 +181,79 @@
 
     .search-box input:focus { border-color: var(--accent-2); }
 
-    .search-box i {
+    .search-icon {
       position: absolute;
-      left: 15px;
+      left: 14px;
       top: 50%;
       transform: translateY(-50%);
       color: var(--muted);
+      pointer-events: none;
     }
 
+    .clear-search {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      display: none;
+      font-size: 14px;
+    }
+
+    .clear-search:hover { color: var(--text); }
+
+    .sort-select {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.88);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .sort-select:focus { border-color: var(--accent-2); }
+
+    /* Filter Chips */
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: rgba(99, 102, 241, 0.5);
+    }
+
+    .chip.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.35), rgba(6, 182, 212, 0.3));
+      border-color: var(--accent-2);
+    }
+
+    /* File Cards */
     .file-list { display: flex; flex-direction: column; gap: 11px; }
 
     .file-card {
@@ -131,27 +265,29 @@
       border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 14px;
       padding: 14px 16px;
-      transition: transform 0.15s ease, border-color 0.2s ease;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
     }
 
     .file-card:hover {
       transform: translateY(-2px);
+      background: var(--card-hover);
       border-color: rgba(99, 102, 241, 0.55);
     }
 
     .file-info {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 13px;
       min-width: 0;
       flex: 1;
     }
 
     .file-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(6, 182, 212, 0.22));
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(6, 182, 212, 0.2));
+      border: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -170,7 +306,53 @@
       text-overflow: ellipsis;
     }
 
-    .file-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .file-sub {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .ext-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(99, 102, 241, 0.16);
+      color: #c7d2fe;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .copy-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(30, 41, 59, 0.75);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      border-color: var(--accent-2);
+    }
 
     .dl-btn {
       display: inline-flex;
@@ -188,74 +370,340 @@
       transition: opacity 0.2s, transform 0.15s;
     }
 
-    .dl-btn:hover { opacity: 0.92; transform: scale(1.03); }
+    .dl-btn:hover { opacity: 0.93; transform: scale(1.03); }
+
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 16px;
+      color: var(--muted);
+      display: none;
+    }
+
+    .empty-state i {
+      font-size: 32px;
+      color: var(--accent-2);
+      margin-bottom: 10px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent-2);
+      color: var(--text);
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 99;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast i { color: var(--emerald); }
 
     .footer {
       text-align: center;
-      margin-top: 28px;
-      font-size: 12px;
+      margin-top: 32px;
+      font-size: 12.5px;
       color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
 
-    @media (max-width: 560px) {
+    .footer i { color: var(--amber); }
+
+    @media (max-width: 640px) {
+      .controls-bar { grid-template-columns: 1fr; }
       .zip-all-btn { width: 100%; justify-content: center; }
       .dl-btn span { display: none; }
-      .dl-btn { padding: 10px 13px; }
+      .dl-btn { padding: 10px 12px; }
     }
   </style>
 </head>
 <body>
   <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <i class="fa-solid fa-box-open"></i>
+        <span>Archive Cloud Vault</span>
+      </div>
+      <div class="top-actions">
+        <button class="ghost-btn" type="button" onclick="copyPageLink()">
+          <i class="fa-solid fa-link"></i> Copy Page Link
+        </button>
+      </div>
+    </div>
+
     <div class="hero">
       <div class="hero-left">
         <div class="badge"><i class="fa-solid fa-cloud-arrow-down"></i> Instant Cloud Downloader</div>
-        <h1>{{ archive_name }}</h1>
+        <h1><i class="fa-solid fa-file-zipper" style="color: #818cf8; margin-right: 8px;"></i>{{ archive_name }}</h1>
         <div class="meta-row">
           <span><i class="fa-solid fa-folder-open"></i> {{ total_files }} Files</span>
           <span><i class="fa-solid fa-hard-drive"></i> {{ total_size }}</span>
-          <span><i class="fa-solid fa-clock"></i> Valid for 2 Hours</span>
+          <span><i class="fa-solid fa-shield-halved"></i> Direct Link</span>
+          <span><i class="fa-solid fa-clock"></i> Expires in 2h</span>
         </div>
       </div>
       <a class="zip-all-btn" href="{{ zip_all_url }}">
-        <i class="fa-solid fa-file-zipper"></i> Download All (.ZIP)
+        <i class="fa-solid fa-file-archive"></i> Download All (.ZIP)
       </a>
     </div>
 
-    <div class="search-box">
-      <i class="fa-solid fa-magnifying-glass"></i>
-      <input type="text" id="searchInput" placeholder="Search extracted files by title..." onkeyup="filterFiles()" />
+    <div class="controls-bar">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" id="searchInput" placeholder="Search extracted files by title or extension..." oninput="applyFilters()" />
+        <button type="button" class="clear-search" id="clearSearchBtn" onclick="clearSearch()" title="Clear search">
+          <i class="fa-solid fa-circle-xmark"></i>
+        </button>
+      </div>
+      <select class="sort-select" id="sortSelect" onchange="applyFilters()">
+        <option value="default">Sort: Default</option>
+        <option value="name-asc">Name (A → Z)</option>
+        <option value="name-desc">Name (Z → A)</option>
+        <option value="size-desc">Size (Largest First)</option>
+        <option value="size-asc">Size (Smallest First)</option>
+      </select>
+    </div>
+
+    <div class="filter-chips" id="filterChips">
+      <button type="button" class="chip active" data-cat="all" onclick="setCategory('all', this)">
+        <i class="fa-solid fa-layer-group"></i> All
+      </button>
+      <button type="button" class="chip" data-cat="media" onclick="setCategory('media', this)">
+        <i class="fa-solid fa-photo-film"></i> Media
+      </button>
+      <button type="button" class="chip" data-cat="doc" onclick="setCategory('doc', this)">
+        <i class="fa-solid fa-file-lines"></i> Docs & PDF
+      </button>
+      <button type="button" class="chip" data-cat="code" onclick="setCategory('code', this)">
+        <i class="fa-solid fa-code"></i> Code & Data
+      </button>
+      <button type="button" class="chip" data-cat="archive" onclick="setCategory('archive', this)">
+        <i class="fa-solid fa-file-zipper"></i> Archives
+      </button>
+      <button type="button" class="chip" data-cat="other" onclick="setCategory('other', this)">
+        <i class="fa-solid fa-cube"></i> Other
+      </button>
     </div>
 
     <div class="file-list" id="fileList">
       {% for file in files %}
-      <div class="file-card" data-name="{{ file.name | lower }}">
+      <div
+        class="file-card"
+        data-name="{{ file.name | lower }}"
+        data-ext="{{ file.ext | lower }}"
+        data-size="{{ file.size }}"
+      >
         <div class="file-info">
-          <div class="file-icon">
-            <i class="fa-solid fa-file-lines"></i>
+          <div class="file-icon" data-ext-icon="{{ file.ext | lower }}">
+            <i class="fa-solid fa-file"></i>
           </div>
           <div class="file-details">
             <div class="file-title" title="{{ file.rel_path }}">{{ file.name }}</div>
-            <div class="file-sub">{{ file.size_str }} • .{{ file.ext }}</div>
+            <div class="file-sub">
+              <span><i class="fa-solid fa-weight-hanging"></i> {{ file.size_str }}</span>
+              <span class="ext-tag"><i class="fa-solid fa-tag"></i> .{{ file.ext }}</span>
+            </div>
           </div>
         </div>
-        <a class="dl-btn" href="{{ file.dl_url }}" download>
-          <i class="fa-solid fa-download"></i> <span>Download</span>
-        </a>
+        <div class="card-actions">
+          <button
+            type="button"
+            class="copy-btn"
+            title="Copy direct download link"
+            onclick="copyFileUrl('{{ file.dl_url }}', '{{ file.name | e }}')"
+          >
+            <i class="fa-solid fa-copy"></i>
+          </button>
+          <a class="dl-btn" href="{{ file.dl_url }}" download>
+            <i class="fa-solid fa-download"></i> <span>Download</span>
+          </a>
+        </div>
       </div>
       {% endfor %}
     </div>
 
+    <div class="empty-state" id="emptyState">
+      <i class="fa-solid fa-folder-open"></i>
+      <p>No matching files found for your search or filter.</p>
+    </div>
+
     <div class="footer">
-      Powered by Ultra Unzip Cloud Bot ⚡
+      <i class="fa-solid fa-bolt"></i>
+      <span>Powered by Ultra Unzip Cloud Bot</span>
     </div>
   </div>
 
+  <div class="toast" id="toast">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toastText">Copied!</span>
+  </div>
+
   <script>
-    function filterFiles() {
-      const q = document.getElementById('searchInput').value.toLowerCase();
-      document.querySelectorAll('.file-card').forEach(card => {
-        card.style.display = card.dataset.name.includes(q) ? 'flex' : 'none';
+    const ICON_MAP = {
+      // Images
+      png: ['fa-solid fa-file-image', '#38bdf8', 'media'],
+      jpg: ['fa-solid fa-file-image', '#38bdf8', 'media'],
+      jpeg: ['fa-solid fa-file-image', '#38bdf8', 'media'],
+      gif: ['fa-solid fa-file-image', '#38bdf8', 'media'],
+      webp: ['fa-solid fa-file-image', '#38bdf8', 'media'],
+      svg: ['fa-solid fa-bezier-curve', '#38bdf8', 'media'],
+      // Video
+      mp4: ['fa-solid fa-file-video', '#a855f7', 'media'],
+      mkv: ['fa-solid fa-file-video', '#a855f7', 'media'],
+      mov: ['fa-solid fa-file-video', '#a855f7', 'media'],
+      avi: ['fa-solid fa-file-video', '#a855f7', 'media'],
+      webm: ['fa-solid fa-file-video', '#a855f7', 'media'],
+      // Audio
+      mp3: ['fa-solid fa-file-audio', '#ec4899', 'media'],
+      wav: ['fa-solid fa-file-audio', '#ec4899', 'media'],
+      flac: ['fa-solid fa-file-audio', '#ec4899', 'media'],
+      m4a: ['fa-solid fa-file-audio', '#ec4899', 'media'],
+      ogg: ['fa-solid fa-file-audio', '#ec4899', 'media'],
+      // Docs & PDF
+      pdf: ['fa-solid fa-file-pdf', '#f43f5e', 'doc'],
+      doc: ['fa-solid fa-file-word', '#60a5fa', 'doc'],
+      docx: ['fa-solid fa-file-word', '#60a5fa', 'doc'],
+      xls: ['fa-solid fa-file-excel', '#34d399', 'doc'],
+      xlsx: ['fa-solid fa-file-excel', '#34d399', 'doc'],
+      csv: ['fa-solid fa-file-csv', '#34d399', 'doc'],
+      ppt: ['fa-solid fa-file-powerpoint', '#fb923c', 'doc'],
+      pptx: ['fa-solid fa-file-powerpoint', '#fb923c', 'doc'],
+      txt: ['fa-solid fa-file-lines', '#94a3b8', 'doc'],
+      md: ['fa-solid fa-file-lines', '#94a3b8', 'doc'],
+      // Code & Data
+      html: ['fa-solid fa-file-code', '#f97316', 'code'],
+      css: ['fa-solid fa-file-code', '#38bdf8', 'code'],
+      js: ['fa-solid fa-file-code', '#facc15', 'code'],
+      ts: ['fa-solid fa-file-code', '#38bdf8', 'code'],
+      py: ['fa-solid fa-file-code', '#4ade80', 'code'],
+      php: ['fa-solid fa-file-code', '#818cf8', 'code'],
+      json: ['fa-solid fa-file-code', '#fbbf24', 'code'],
+      xml: ['fa-solid fa-file-code', '#fb923c', 'code'],
+      sql: ['fa-solid fa-database', '#2dd4bf', 'code'],
+      sh: ['fa-solid fa-terminal', '#a3e635', 'code'],
+      // Archives
+      zip: ['fa-solid fa-file-zipper', '#fbbf24', 'archive'],
+      rar: ['fa-solid fa-file-zipper', '#fbbf24', 'archive'],
+      '7z': ['fa-solid fa-file-zipper', '#fbbf24', 'archive'],
+      tar: ['fa-solid fa-file-zipper', '#fbbf24', 'archive'],
+      gz: ['fa-solid fa-file-zipper', '#fbbf24', 'archive'],
+      iso: ['fa-solid fa-compact-disc', '#c084fc', 'archive'],
+      // Executables / Packages
+      apk: ['fa-brands fa-android', '#4ade80', 'other'],
+      exe: ['fa-brands fa-windows', '#38bdf8', 'other'],
+    };
+
+    let activeCategory = 'all';
+    const fileListEl = document.getElementById('fileList');
+    const allCards = Array.from(fileListEl.querySelectorAll('.file-card'));
+
+    // Assign Font Awesome icons and categories based on extension
+    allCards.forEach(card => {
+      const ext = card.dataset.ext || '';
+      const info = ICON_MAP[ext] || ['fa-solid fa-file', '#38bdf8', 'other'];
+      card.dataset.cat = info[2];
+      const iconBox = card.querySelector('.file-icon');
+      iconBox.style.color = info[1];
+      iconBox.innerHTML = `<i class="${info[0]}"></i>`;
+    });
+
+    function setCategory(cat, btn) {
+      activeCategory = cat;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      applyFilters();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      document.getElementById('clearSearchBtn').style.display = 'none';
+      applyFilters();
+      input.focus();
+    }
+
+    function applyFilters() {
+      const input = document.getElementById('searchInput');
+      const q = input.value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').style.display = q ? 'block' : 'none';
+
+      const sortBy = document.getElementById('sortSelect').value;
+      const sorted = [...allCards].sort((a, b) => {
+        if (sortBy === 'name-asc') return a.dataset.name.localeCompare(b.dataset.name);
+        if (sortBy === 'name-desc') return b.dataset.name.localeCompare(a.dataset.name);
+        if (sortBy === 'size-desc') return Number(b.dataset.size) - Number(a.dataset.size);
+        if (sortBy === 'size-asc') return Number(a.dataset.size) - Number(b.dataset.size);
+        return 0;
       });
+
+      let visibleCount = 0;
+      sorted.forEach(card => {
+        const matchesQuery = !q || card.dataset.name.includes(q) || card.dataset.ext.includes(q);
+        const matchesCat = activeCategory === 'all' || card.dataset.cat === activeCategory;
+        const show = matchesQuery && matchesCat;
+        card.style.display = show ? 'flex' : 'none';
+        if (show) visibleCount++;
+        fileListEl.appendChild(card);
+      });
+
+      document.getElementById('emptyState').style.display = visibleCount === 0 ? 'block' : 'none';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(label);
+    }
+
+    function copyFileUrl(relUrl, fileName) {
+      const fullUrl = new URL(relUrl, window.location.origin).href;
+      copyText(fullUrl, `Copied link for ${fileName}`);
+    }
+
+    function copyPageLink() {
+      copyText(window.location.href, 'Copied cloud page link!');
     }
   </script>
 </body>
