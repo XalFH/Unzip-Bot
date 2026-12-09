@@ -3,174 +3,170 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ archive_name }} — Cloud Vault</title>
+  <title>{{ archive_name }} — Cloud Downloads</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Playfair+Display:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            serif: ['"Playfair Display"', 'Georgia', 'serif'],
-            pixel: ['"Silkscreen"', 'monospace'],
-            hand: ['"Architects Daughter"', 'cursive'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
           },
           colors: {
             cobalt: '#2563EB',
-            sticky: '#FAF8E4',
-            ink: '#111111',
+            sticky: '#FEFCE8',
+            ink: '#0F172A',
           },
           boxShadow: {
-            sticky: '3px 5px 12px rgba(0, 0, 0, 0.08)',
-            bat: '0 14px 22px rgba(0, 0, 0, 0.18)',
+            card: '0 2px 10px rgba(15, 23, 42, 0.04)',
+            sticky: '0 4px 12px rgba(15, 23, 42, 0.06)',
           }
         }
       }
     };
   </script>
   <style>
-    /* Figma-style wireframe box with 4 corner selection handles */
-    .figma-box {
+    /* Subtle Figma-style corner nodes */
+    .wireframe-box {
       position: relative;
-      border: 1px solid #d1d5db;
+      border: 1px solid #E2E8F0;
     }
-    .figma-box::before,
-    .figma-box::after {
+    .wireframe-box::before,
+    .wireframe-box::after {
       content: '';
       position: absolute;
       width: 6px;
       height: 6px;
-      background: #ffffff;
-      border: 1.5px solid #9ca3af;
+      background: #FFFFFF;
+      border: 1.5px solid #94A3B8;
       z-index: 10;
     }
-    .figma-box::before { top: -3.5px; left: -3.5px; }
-    .figma-box::after { top: -3.5px; right: -3.5px; }
+    .wireframe-box::before { top: -3.5px; left: -3.5px; }
+    .wireframe-box::after { top: -3.5px; right: -3.5px; }
 
-    .figma-handles::before,
-    .figma-handles::after {
+    .wireframe-bottom::before,
+    .wireframe-bottom::after {
       content: '';
       position: absolute;
       width: 6px;
       height: 6px;
-      background: #ffffff;
-      border: 1.5px solid #9ca3af;
+      background: #FFFFFF;
+      border: 1.5px solid #94A3B8;
       z-index: 10;
     }
-    .figma-handles::before { bottom: -3.5px; left: -3.5px; }
-    .figma-handles::after { bottom: -3.5px; right: -3.5px; }
-
-    .pixel-heart {
-      display: inline-block;
-      color: #2563EB;
-      text-shadow: 1px 1px 0 #111111;
-    }
+    .wireframe-bottom::before { bottom: -3.5px; left: -3.5px; }
+    .wireframe-bottom::after { bottom: -3.5px; right: -3.5px; }
   </style>
 </head>
-<body class="bg-[#F3F4F6] text-ink antialiased min-h-screen p-2.5 sm:p-6">
+<body class="bg-[#F4F5F7] text-ink font-sans antialiased min-h-screen p-3 sm:p-6">
 
-  <!-- Main White Canvas Frame -->
-  <div class="max-w-5xl mx-auto bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-8 relative overflow-hidden">
+  <!-- Main White Studio Frame -->
+  <div class="max-w-5xl mx-auto bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-8">
 
-    <!-- Top Minimal Portfolio-Style Navigation -->
-    <header class="flex items-center justify-between gap-4 pb-6 border-b border-gray-200">
-      <div class="flex items-center gap-2.5">
-        <span class="w-7 h-7 bg-ink text-white rounded flex items-center justify-center text-xs">
-          <i class="fa-solid fa-cube"></i>
-        </span>
-        <span class="font-hand text-sm sm:text-base font-bold tracking-wider uppercase">CLOUD VAULT</span>
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-3 pb-5 border-b border-slate-200">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center text-sm shadow-xs">
+          <i class="fa-solid fa-box-open"></i>
+        </div>
+        <div>
+          <div class="text-sm font-extrabold tracking-tight text-ink">Cloud Vault</div>
+          <div class="text-[11px] font-medium text-slate-500">Fast Archive Extractor</div>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 sm:gap-2.5">
         <button
           type="button"
           id="dlSelectedBtn"
           onclick="downloadSelected()"
           disabled
-          class="figma-box figma-handles bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-hand uppercase tracking-wide flex items-center gap-1.5 transition"
+          class="wireframe-box wireframe-bottom bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed px-3.5 py-2 text-xs font-semibold text-ink flex items-center gap-2 transition cursor-pointer"
         >
           <i class="fa-solid fa-download text-cobalt"></i>
-          <span>Selected (<span id="selectedCount">0</span>)</span>
+          <span>Download Selected (<span id="selectedCount">0</span>)</span>
         </button>
 
         <button
           type="button"
           onclick="copyPageLink()"
-          class="figma-box figma-handles bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-hand uppercase tracking-wide flex items-center gap-1.5 transition"
+          class="wireframe-box wireframe-bottom bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-ink flex items-center gap-2 transition cursor-pointer"
         >
-          <i class="fa-solid fa-link text-cobalt"></i>
-          <span class="hidden sm:inline">Copy Link</span>
+          <i class="fa-solid fa-share-nodes text-cobalt"></i>
+          <span class="hidden sm:inline">Share Link</span>
         </button>
-
-        <span class="text-ink text-lg pl-1 select-none" title="Archive Studio">✳</span>
       </div>
     </header>
 
     <!-- Hero Wireframe Section -->
-    <section class="mt-6 figma-box figma-handles bg-white">
-      <!-- Top Black Strip Header (Inspired by Reference #4) -->
-      <div class="bg-ink text-white px-4 py-2 flex items-center justify-between text-[11px] sm:text-xs font-serif tracking-[0.18em] uppercase">
-        <span>INSTANT ARCHIVE EXTRACTOR™</span>
-        <span class="font-pixel text-[10px] text-blue-400">DIRECT CLOUD</span>
+    <section class="mt-6 wireframe-box wireframe-bottom bg-white">
+      <!-- Top Status Bar -->
+      <div class="bg-ink text-white px-4 py-2 flex items-center justify-between text-xs font-medium">
+        <span class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Extraction Complete • Ready to Download</span>
+        </span>
+        <span class="font-mono text-[11px] text-blue-300">DIRECT CLOUD</span>
       </div>
 
       <div class="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <!-- Left Archive Title & Metadata -->
-        <div class="lg:col-span-8 space-y-3">
-          <div class="inline-flex items-center gap-2 text-xs font-hand uppercase text-cobalt tracking-wider">
-            <span class="pixel-heart">♥</span>
-            <span>READY FOR INSTANT DOWNLOAD</span>
+        <!-- Left Archive Info -->
+        <div class="lg:col-span-8 space-y-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-cobalt text-xs font-semibold border border-blue-100 mb-2.5">
+              <i class="fa-solid fa-circle-check"></i> Unlocked & Verified
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-ink break-words leading-snug">
+              {{ archive_name }}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
+              Tap <strong>Download</strong> on any individual file below, or download everything together in one ZIP bundle.
+            </p>
           </div>
 
-          <h1 class="font-serif text-2xl sm:text-3xl font-bold text-ink break-words leading-snug">
-            {{ archive_name }}
-          </h1>
-
-          <p class="font-hand text-xs sm:text-sm uppercase text-gray-700 leading-relaxed tracking-wide">
-            EXTRACTED FILES ARE HOSTED ON HIGH-SPEED CLOUD STORAGE. TAP ANY FILE TO DOWNLOAD IMMEDIATELY OR GRAB THE FULL BUNDLE BELOW.
-          </p>
-
-          <!-- Sticky Note Badges (Inspired by Reference #2) -->
-          <div class="pt-2 flex flex-wrap gap-3">
-            <div class="bg-sticky shadow-sticky px-3.5 py-2 -rotate-1 border border-yellow-200/70">
-              <div class="font-hand text-[11px] text-gray-500 uppercase">Total Files</div>
-              <div class="font-pixel text-sm font-bold text-ink">{{ total_files }} ITEMS</div>
+          <!-- Sticky Note Stats Cards -->
+          <div class="flex flex-wrap gap-3 pt-1">
+            <div class="bg-sticky shadow-sticky border border-amber-200/80 rounded-lg px-4 py-2.5 -rotate-1">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Files</div>
+              <div class="font-mono text-base font-bold text-ink mt-0.5">{{ total_files }} Files</div>
             </div>
 
-            <div class="bg-sticky shadow-sticky px-3.5 py-2 rotate-1 border border-yellow-200/70">
-              <div class="font-hand text-[11px] text-gray-500 uppercase">Archive Size</div>
-              <div class="font-pixel text-sm font-bold text-cobalt">{{ total_size }}</div>
+            <div class="bg-sticky shadow-sticky border border-amber-200/80 rounded-lg px-4 py-2.5 rotate-1">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Extracted Size</div>
+              <div class="font-mono text-base font-bold text-cobalt mt-0.5">{{ total_size }}</div>
             </div>
 
-            <div class="bg-sticky shadow-sticky px-3.5 py-2 -rotate-1 border border-yellow-200/70">
-              <div class="font-hand text-[11px] text-gray-500 uppercase">Link Expiry</div>
-              <div class="font-pixel text-sm font-bold text-ink">2 HOURS</div>
+            <div class="bg-sticky shadow-sticky border border-amber-200/80 rounded-lg px-4 py-2.5 -rotate-1">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Auto-Expiry</div>
+              <div class="font-mono text-base font-bold text-ink mt-0.5">2 Hours</div>
             </div>
           </div>
         </div>
 
-        <!-- Right Electric Cobalt Action Card -->
-        <div class="lg:col-span-4 flex flex-col justify-between bg-cobalt text-white p-5 relative">
-          <div class="flex items-center justify-between mb-4">
-            <span class="bg-yellow-300 text-ink font-pixel text-[10px] font-bold px-2 py-0.5 uppercase">
-              ALL-IN-ONE
+        <!-- Right Cobalt Download All Card -->
+        <div class="lg:col-span-4 bg-cobalt text-white rounded-xl p-5 flex flex-col justify-between shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <span class="bg-amber-300 text-ink font-mono text-[11px] font-bold px-2.5 py-0.5 rounded">
+              ONE-CLICK BUNDLE
             </span>
             <i class="fa-solid fa-file-zipper text-xl text-white/90"></i>
           </div>
 
           <div class="mb-5">
-            <div class="font-serif text-xl font-bold tracking-wide uppercase">FULL ZIP BUNDLE</div>
-            <p class="font-hand text-xs text-blue-100 uppercase mt-1">
-              DOWNLOAD ALL {{ total_files }} UNLOCKED FILES IN A SINGLE CLICK.
+            <h2 class="text-lg font-bold">Download All Files</h2>
+            <p class="text-xs text-blue-100 mt-1 leading-relaxed">
+              Get all {{ total_files }} extracted files packed into a clean, unlocked ZIP archive.
             </p>
           </div>
 
           <a
             href="{{ zip_all_url }}"
-            class="w-full bg-white text-ink hover:bg-yellow-300 font-pixel text-xs font-bold uppercase py-3 px-4 text-center flex items-center justify-center gap-2 transition shadow-sm"
+            class="w-full bg-white text-ink hover:bg-amber-300 font-bold text-xs sm:text-sm py-3 px-4 rounded-lg text-center flex items-center justify-center gap-2 transition shadow-xs"
           >
             <i class="fa-solid fa-download text-cobalt"></i>
             <span>Download All (.ZIP)</span>
@@ -179,85 +175,86 @@
       </div>
     </section>
 
-    <!-- Search, Sort & Filter Toolbar -->
-    <section class="mt-7 space-y-3">
+    <!-- Search, Sort & Filter Controls -->
+    <section class="mt-6 space-y-3">
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <!-- Search Input -->
-        <div class="sm:col-span-8 relative figma-box bg-white">
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+        <!-- Search Box -->
+        <div class="sm:col-span-8 relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
           <input
             type="text"
             id="searchInput"
             oninput="applyFilters()"
-            placeholder="SEARCH FILES BY TITLE OR EXTENSION..."
-            class="w-full pl-9 pr-9 py-2.5 text-xs sm:text-sm font-hand uppercase tracking-wider text-ink placeholder-gray-400 bg-transparent focus:outline-none"
+            placeholder="Search files by name or extension (e.g. .pdf, .mp4, index)..."
+            class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm text-ink placeholder-slate-400 focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/15 transition"
           />
           <button
             type="button"
             id="clearSearchBtn"
             onclick="clearSearch()"
-            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-ink text-xs"
+            class="hidden absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink text-sm cursor-pointer"
             title="Clear search"
           >
-            <i class="fa-solid fa-xmark"></i>
+            <i class="fa-solid fa-circle-xmark"></i>
           </button>
         </div>
 
-        <!-- Sort Dropdown -->
-        <div class="sm:col-span-4 figma-box bg-white">
+        <!-- Sort Select -->
+        <div class="sm:col-span-4">
           <select
             id="sortSelect"
             onchange="applyFilters()"
-            class="w-full h-full px-3 py-2.5 text-xs font-hand uppercase tracking-wider text-ink bg-transparent focus:outline-none cursor-pointer"
+            class="w-full h-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm font-semibold text-ink focus:outline-none focus:border-cobalt cursor-pointer"
           >
-            <option value="default">SORT: DEFAULT ORDER</option>
-            <option value="name-asc">NAME: A → Z</option>
-            <option value="name-desc">NAME: Z → A</option>
-            <option value="size-desc">SIZE: LARGEST FIRST</option>
-            <option value="size-asc">SIZE: SMALLEST FIRST</option>
+            <option value="default">Sort: Default Order</option>
+            <option value="name-asc">Name: A to Z</option>
+            <option value="name-desc">Name: Z to A</option>
+            <option value="size-desc">Size: Largest First</option>
+            <option value="size-asc">Size: Smallest First</option>
           </select>
         </div>
       </div>
 
-      <!-- Category Chips & Bulk Select -->
+      <!-- Filter Chips & Bulk Selection -->
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap gap-1.5" id="filterChips">
-          <button type="button" class="chip active px-3 py-1 text-xs font-hand uppercase border border-ink bg-ink text-white transition" data-cat="all" onclick="setCategory('all', this)">
+          <button type="button" class="chip active px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-ink bg-ink text-white transition cursor-pointer" data-cat="all" onclick="setCategory('all', this)">
             All Files
           </button>
-          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="media" onclick="setCategory('media', this)">
+          <button type="button" class="chip px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer" data-cat="media" onclick="setCategory('media', this)">
             Media
           </button>
-          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="doc" onclick="setCategory('doc', this)">
+          <button type="button" class="chip px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer" data-cat="doc" onclick="setCategory('doc', this)">
             Docs & PDF
           </button>
-          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="code" onclick="setCategory('code', this)">
+          <button type="button" class="chip px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer" data-cat="code" onclick="setCategory('code', this)">
             Code & Data
           </button>
-          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="archive" onclick="setCategory('archive', this)">
+          <button type="button" class="chip px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer" data-cat="archive" onclick="setCategory('archive', this)">
             Archives
           </button>
-          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="other" onclick="setCategory('other', this)">
+          <button type="button" class="chip px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer" data-cat="other" onclick="setCategory('other', this)">
             Other
           </button>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="toggleSelectAll(true)" class="text-xs font-hand uppercase text-cobalt hover:underline">
-            [Select All]
+        <div class="flex items-center gap-3 text-xs font-semibold">
+          <button type="button" onclick="toggleSelectAll(true)" class="text-cobalt hover:underline cursor-pointer">
+            Select All
           </button>
-          <button type="button" onclick="toggleSelectAll(false)" class="text-xs font-hand uppercase text-gray-500 hover:underline">
-            [Clear]
+          <span class="text-slate-300">|</span>
+          <button type="button" onclick="toggleSelectAll(false)" class="text-slate-500 hover:text-ink cursor-pointer">
+            Clear Selection
           </button>
         </div>
       </div>
     </section>
 
     <!-- Files List -->
-    <section class="mt-5 space-y-2.5" id="fileList">
+    <section class="mt-4 space-y-2.5" id="fileList">
       {% for file in files %}
       <div
-        class="file-card group figma-box bg-white hover:border-cobalt transition p-3 sm:p-4 flex items-center justify-between gap-3"
+        class="file-card group rounded-xl border border-slate-200 bg-white hover:border-cobalt/60 hover:shadow-card transition p-3.5 sm:px-4 flex items-center justify-between gap-3"
         data-name="{{ file.name | lower }}"
         data-ext="{{ file.ext | lower }}"
         data-size="{{ file.size }}"
@@ -266,23 +263,25 @@
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <input
             type="checkbox"
-            class="file-check w-4 h-4 accent-cobalt cursor-pointer flex-shrink-0"
+            class="file-check w-4 h-4 rounded accent-cobalt cursor-pointer flex-shrink-0"
             onchange="updateSelectedCounter()"
             aria-label="Select {{ file.name }}"
           />
 
-          <div class="file-icon w-10 h-10 border border-gray-200 bg-gray-50 flex items-center justify-center text-base flex-shrink-0">
+          <div class="file-icon w-10 h-10 rounded-lg border border-slate-200/80 bg-slate-50 flex items-center justify-center text-base flex-shrink-0">
             <i class="fa-solid fa-file"></i>
           </div>
 
           <div class="min-w-0 flex-1">
-            <div class="file-title font-serif font-bold text-sm sm:text-base text-ink truncate" title="{{ file.rel_path }}">
+            <div class="file-title text-sm sm:text-[15px] font-bold text-ink truncate" title="{{ file.rel_path }}">
               {{ file.name }}
             </div>
-            <div class="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] font-hand uppercase text-gray-500">
-              <span>{{ file.size_str }}</span>
+            <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500">
+              <span class="font-mono font-medium">{{ file.size_str }}</span>
               <span>•</span>
-              <span class="bg-sticky border border-yellow-200 px-1.5 py-0.2 text-ink font-bold">.{{ file.ext }}</span>
+              <span class="font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                .{{ file.ext }}
+              </span>
             </div>
           </div>
         </div>
@@ -290,8 +289,8 @@
         <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <button
             type="button"
-            class="preview-trigger w-8 h-8 sm:w-9 sm:h-9 border border-gray-300 bg-white hover:border-ink text-gray-600 hover:text-ink flex items-center justify-center transition"
-            title="Quick Preview"
+            class="preview-trigger w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-cobalt hover:text-cobalt text-slate-500 flex items-center justify-center transition cursor-pointer"
+            title="Preview File"
             onclick="openPreview('{{ file.dl_url }}', '{{ file.name | e }}', '{{ file.ext | lower }}')"
           >
             <i class="fa-solid fa-eye text-xs"></i>
@@ -299,8 +298,8 @@
 
           <button
             type="button"
-            class="w-8 h-8 sm:w-9 sm:h-9 border border-gray-300 bg-white hover:border-ink text-gray-600 hover:text-ink flex items-center justify-center transition"
-            title="Copy Direct URL"
+            class="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-cobalt hover:text-cobalt text-slate-500 flex items-center justify-center transition cursor-pointer"
+            title="Copy Direct Link"
             onclick="copyFileUrl('{{ file.dl_url }}', '{{ file.name | e }}')"
           >
             <i class="fa-solid fa-copy text-xs"></i>
@@ -309,10 +308,10 @@
           <a
             href="{{ file.dl_url }}"
             download
-            class="bg-cobalt hover:bg-blue-700 text-white font-pixel text-[11px] uppercase px-3 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1.5 transition"
+            class="bg-cobalt hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm px-3.5 sm:px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-xs"
           >
             <i class="fa-solid fa-download"></i>
-            <span class="hidden sm:inline">DL</span>
+            <span class="hidden sm:inline">Download</span>
           </a>
         </div>
       </div>
@@ -320,40 +319,37 @@
     </section>
 
     <!-- Empty Filter State -->
-    <div id="emptyState" class="hidden mt-6 figma-box bg-sticky/60 p-8 text-center">
-      <div class="font-pixel text-lg text-ink mb-1">NO FILES FOUND</div>
-      <p class="font-hand text-xs uppercase text-gray-600">TRY CLEARING YOUR SEARCH OR SWITCHING THE CATEGORY FILTER.</p>
+    <div id="emptyState" class="hidden mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+      <i class="fa-solid fa-folder-open text-2xl text-slate-400 mb-2"></i>
+      <div class="text-sm font-bold text-ink">No matching files found</div>
+      <p class="text-xs text-slate-500 mt-1">Try clearing your search query or switching back to "All Files".</p>
     </div>
 
-    <!-- Bottom Footer Wireframe (Inspired by Reference #1) -->
-    <footer class="mt-10 pt-6 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div class="flex items-center gap-2 font-pixel text-xs sm:text-sm tracking-widest text-gray-300 select-none">
-        <span>FILES</span>
-        <span class="text-cobalt">♥</span>
-        <span>READY</span>
+    <!-- Clean Footer -->
+    <footer class="mt-8 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2 font-semibold text-slate-600">
+        <i class="fa-solid fa-shield-halved text-cobalt"></i>
+        <span>Files are automatically deleted after 2 hours</span>
       </div>
-
-      <div class="bg-sticky shadow-sticky px-3 py-1.5 rotate-1 border border-yellow-200/80 font-hand text-[11px] uppercase text-ink">
-        AUTO-DELETES AFTER 2 HOURS FOR PRIVACY
-      </div>
+      <div>Powered by <span class="font-bold text-ink">Cloud Vault Bot</span></div>
     </footer>
   </div>
 
   <!-- Preview Modal -->
-  <div id="previewModal" onclick="closePreviewOnBackdrop(event)" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 items-center justify-center p-4">
-    <div class="figma-box figma-handles bg-white w-full max-w-3xl max-h-[85vh] flex flex-col shadow-xl">
-      <div class="bg-ink text-white px-4 py-3 flex items-center justify-between gap-3">
-        <div id="previewTitle" class="font-pixel text-xs truncate">PREVIEW</div>
-        <button type="button" onclick="closePreview()" class="text-white hover:text-yellow-300 text-sm">
+  <div id="previewModal" onclick="closePreviewOnBackdrop(event)" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 w-full max-w-3xl max-h-[85vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div id="previewTitle" class="text-sm font-bold text-ink truncate">Preview</div>
+        <button type="button" onclick="closePreview()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <div id="previewBody" class="p-4 sm:p-6 overflow-auto flex-1 bg-white"></div>
-      <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
-        <button type="button" onclick="closePreview()" class="border border-gray-300 bg-white px-3 py-1.5 font-hand text-xs uppercase">
+      <div id="previewBody" class="p-5 overflow-auto flex-1 bg-white"></div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+        <button type="button" onclick="closePreview()" class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
           Close
         </button>
-        <a id="previewDownloadLink" href="#" download class="bg-cobalt text-white font-pixel text-xs uppercase px-4 py-2 flex items-center gap-2">
+        <a id="previewDownloadLink" href="#" download class="bg-cobalt hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-2">
           <i class="fa-solid fa-download"></i> Download File
         </a>
       </div>
@@ -361,9 +357,9 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 right-5 bg-ink text-white font-pixel text-[11px] px-4 py-2.5 border border-gray-700 shadow-lg opacity-0 translate-y-3 pointer-events-none transition-all duration-200 z-50 flex items-center gap-2">
-    <span class="text-blue-400">♥</span>
-    <span id="toastText">COPIED!</span>
+  <div id="toast" class="fixed bottom-5 right-5 bg-ink text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg opacity-0 translate-y-3 pointer-events-none transition-all duration-200 z-50 flex items-center gap-2">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastText">Copied!</span>
   </div>
 
   <script>
@@ -374,16 +370,16 @@
       gif: ['fa-solid fa-file-image', '#2563EB', 'media'],
       webp: ['fa-solid fa-file-image', '#2563EB', 'media'],
       svg: ['fa-solid fa-bezier-curve', '#2563EB', 'media'],
-      mp4: ['fa-solid fa-file-video', '#111111', 'media'],
-      mkv: ['fa-solid fa-file-video', '#111111', 'media'],
-      mov: ['fa-solid fa-file-video', '#111111', 'media'],
-      avi: ['fa-solid fa-file-video', '#111111', 'media'],
-      webm: ['fa-solid fa-file-video', '#111111', 'media'],
-      mp3: ['fa-solid fa-file-audio', '#2563EB', 'media'],
-      wav: ['fa-solid fa-file-audio', '#2563EB', 'media'],
-      flac: ['fa-solid fa-file-audio', '#2563EB', 'media'],
-      m4a: ['fa-solid fa-file-audio', '#2563EB', 'media'],
-      ogg: ['fa-solid fa-file-audio', '#2563EB', 'media'],
+      mp4: ['fa-solid fa-file-video', '#7C3AED', 'media'],
+      mkv: ['fa-solid fa-file-video', '#7C3AED', 'media'],
+      mov: ['fa-solid fa-file-video', '#7C3AED', 'media'],
+      avi: ['fa-solid fa-file-video', '#7C3AED', 'media'],
+      webm: ['fa-solid fa-file-video', '#7C3AED', 'media'],
+      mp3: ['fa-solid fa-file-audio', '#DB2777', 'media'],
+      wav: ['fa-solid fa-file-audio', '#DB2777', 'media'],
+      flac: ['fa-solid fa-file-audio', '#DB2777', 'media'],
+      m4a: ['fa-solid fa-file-audio', '#DB2777', 'media'],
+      ogg: ['fa-solid fa-file-audio', '#DB2777', 'media'],
       pdf: ['fa-solid fa-file-pdf', '#DC2626', 'doc'],
       doc: ['fa-solid fa-file-word', '#2563EB', 'doc'],
       docx: ['fa-solid fa-file-word', '#2563EB', 'doc'],
@@ -392,27 +388,27 @@
       csv: ['fa-solid fa-file-csv', '#059669', 'doc'],
       ppt: ['fa-solid fa-file-powerpoint', '#EA580C', 'doc'],
       pptx: ['fa-solid fa-file-powerpoint', '#EA580C', 'doc'],
-      txt: ['fa-solid fa-file-lines', '#111111', 'doc'],
-      md: ['fa-solid fa-file-lines', '#111111', 'doc'],
-      html: ['fa-solid fa-file-code', '#2563EB', 'code'],
-      css: ['fa-solid fa-file-code', '#2563EB', 'code'],
-      scss: ['fa-solid fa-file-code', '#2563EB', 'code'],
-      js: ['fa-solid fa-file-code', '#111111', 'code'],
+      txt: ['fa-solid fa-file-lines', '#475569', 'doc'],
+      md: ['fa-solid fa-file-lines', '#475569', 'doc'],
+      html: ['fa-solid fa-file-code', '#EA580C', 'code'],
+      css: ['fa-solid fa-file-code', '#0284C7', 'code'],
+      scss: ['fa-solid fa-file-code', '#DB2777', 'code'],
+      js: ['fa-solid fa-file-code', '#CA8A04', 'code'],
       ts: ['fa-solid fa-file-code', '#2563EB', 'code'],
-      py: ['fa-solid fa-file-code', '#111111', 'code'],
-      php: ['fa-solid fa-file-code', '#2563EB', 'code'],
-      json: ['fa-solid fa-file-code', '#111111', 'code'],
-      xml: ['fa-solid fa-file-code', '#111111', 'code'],
-      sql: ['fa-solid fa-database', '#2563EB', 'code'],
-      sh: ['fa-solid fa-terminal', '#111111', 'code'],
-      zip: ['fa-solid fa-file-zipper', '#111111', 'archive'],
-      rar: ['fa-solid fa-file-zipper', '#111111', 'archive'],
-      '7z': ['fa-solid fa-file-zipper', '#111111', 'archive'],
-      tar: ['fa-solid fa-file-zipper', '#111111', 'archive'],
-      gz: ['fa-solid fa-file-zipper', '#111111', 'archive'],
-      iso: ['fa-solid fa-compact-disc', '#2563EB', 'archive'],
-      apk: ['fa-brands fa-android', '#059669', 'other'],
-      exe: ['fa-brands fa-windows', '#2563EB', 'other'],
+      py: ['fa-solid fa-file-code', '#16A34A', 'code'],
+      php: ['fa-solid fa-file-code', '#4F46E5', 'code'],
+      json: ['fa-solid fa-file-code', '#D97706', 'code'],
+      xml: ['fa-solid fa-file-code', '#EA580C', 'code'],
+      sql: ['fa-solid fa-database', '#0D9488', 'code'],
+      sh: ['fa-solid fa-terminal', '#334155', 'code'],
+      zip: ['fa-solid fa-file-zipper', '#D97706', 'archive'],
+      rar: ['fa-solid fa-file-zipper', '#D97706', 'archive'],
+      '7z': ['fa-solid fa-file-zipper', '#D97706', 'archive'],
+      tar: ['fa-solid fa-file-zipper', '#D97706', 'archive'],
+      gz: ['fa-solid fa-file-zipper', '#D97706', 'archive'],
+      iso: ['fa-solid fa-compact-disc', '#7C3AED', 'archive'],
+      apk: ['fa-brands fa-android', '#16A34A', 'other'],
+      exe: ['fa-brands fa-windows', '#0284C7', 'other'],
     };
 
     const TEXT_EXTS = new Set([
@@ -427,7 +423,7 @@
 
     allCards.forEach(card => {
       const ext = (card.dataset.ext || '').toLowerCase();
-      const info = ICON_MAP[ext] || ['fa-solid fa-file', '#111111', 'other'];
+      const info = ICON_MAP[ext] || ['fa-solid fa-file', '#2563EB', 'other'];
       card.dataset.cat = info[2];
 
       const iconBox = card.querySelector('.file-icon');
@@ -444,9 +440,9 @@
       activeCategory = cat;
       document.querySelectorAll('.chip').forEach(c => {
         c.classList.remove('active', 'bg-ink', 'text-white', 'border-ink');
-        c.classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+        c.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
       });
-      btn.classList.remove('bg-white', 'text-gray-700', 'border-gray-300');
+      btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-200');
       btn.classList.add('active', 'bg-ink', 'text-white', 'border-ink');
       applyFilters();
     }
@@ -510,7 +506,7 @@
     function downloadSelected() {
       const checked = allCards.filter(card => card.querySelector('.file-check')?.checked);
       if (!checked.length) return;
-      showToast(`DOWNLOADING ${checked.length} FILE(S)...`);
+      showToast(`Starting download for ${checked.length} file(s)...`);
       checked.forEach((card, idx) => {
         const url = card.dataset.url;
         const name = card.querySelector('.file-title')?.textContent.trim() || 'file';
@@ -534,24 +530,24 @@
       titleEl.textContent = name;
       dlLink.href = url;
       dlLink.setAttribute('download', name);
-      bodyEl.innerHTML = `<p class="font-hand text-xs uppercase text-gray-500">LOADING PREVIEW...</p>`;
+      bodyEl.innerHTML = `<p class="text-xs font-medium text-slate-500">Loading preview...</p>`;
       modal.classList.remove('hidden');
       modal.classList.add('flex');
 
       if (IMG_EXTS.has(ext)) {
-        bodyEl.innerHTML = `<img src="${url}" alt="${name}" class="max-w-full max-h-[60vh] mx-auto border border-gray-200" />`;
+        bodyEl.innerHTML = `<img src="${url}" alt="${name}" class="max-w-full max-h-[60vh] mx-auto rounded-lg border border-slate-200" />`;
       } else {
         try {
           const res = await fetch(url);
           const text = await res.text();
-          const trimmed = text.length > 100000 ? text.slice(0, 100000) + '\n\n... [TRUNCATED]' : text;
+          const trimmed = text.length > 100000 ? text.slice(0, 100000) + '\n\n... [Preview truncated]' : text;
           const pre = document.createElement('pre');
-          pre.className = 'bg-gray-50 border border-gray-200 p-4 text-xs font-mono text-ink whitespace-pre-wrap break-words';
+          pre.className = 'bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-mono text-ink whitespace-pre-wrap break-words';
           pre.textContent = trimmed;
           bodyEl.innerHTML = '';
           bodyEl.appendChild(pre);
         } catch (err) {
-          bodyEl.innerHTML = `<p class="font-hand text-xs uppercase text-red-600">UNABLE TO LOAD PREVIEW.</p>`;
+          bodyEl.innerHTML = `<p class="text-xs font-medium text-red-600">Unable to load preview for this file.</p>`;
         }
       }
     }
@@ -596,11 +592,11 @@
 
     function copyFileUrl(relUrl, fileName) {
       const fullUrl = new URL(relUrl, window.location.origin).href;
-      copyText(fullUrl, `COPIED: ${fileName}`);
+      copyText(fullUrl, `Copied link for ${fileName}`);
     }
 
     function copyPageLink() {
-      copyText(window.location.href, 'PAGE LINK COPIED!');
+      copyText(window.location.href, 'Page link copied to clipboard!');
     }
   </script>
 </body>
