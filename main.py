@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
-# Create event loop before importing Pyrogram for Python 3.11+ compatibility
+# Create event loop before importing Pyrogram/Kurigram for Python 3.11+ compatibility
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 
@@ -346,7 +346,7 @@ async def send_single_extracted_file(
                 await asyncio.sleep(fw.value + 1)
 
 
-async def dump_extracted_files(client: Client, user: dict, archive_name: str, out_dir: Path, files: list[dict], cloud_url: str):
+async def dump_extracted_files(client: Client, user, archive_name: str, out_dir: Path, files: list[dict], cloud_url: str):
     """Dumps extracted files and job summary to the configured Dump Channel."""
     try:
         settings = await db.get_bot_settings()
@@ -365,7 +365,6 @@ async def dump_extracted_files(client: Client, user: dict, archive_name: str, ou
         )
         await client.send_message(dump_ch, header, disable_web_page_preview=True)
 
-        # Dump up to 25 files so dump channel stays clean and fast
         for f in files[:25]:
             fpath = out_dir / f["rel_path"]
             if fpath.is_file():
@@ -433,7 +432,6 @@ async def finalize_extraction(
         disable_web_page_preview=True,
     )
 
-    # Run Dump Channel & Log Channel tasks in background without slowing down user
     asyncio.create_task(dump_extracted_files(client, message.from_user, file_name, out_dir, files, cloud_url))
     asyncio.create_task(
         send_log(
@@ -472,13 +470,15 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
     limit_mb = cfg.get("daily_limit_mb", 20)
     maint = "🛠️ ON" if cfg.get("maintenance") else "🟢 OFF"
 
-    fsub_lines = ""
     if fsub_channels:
         fsub_lines = "\n".join(
             [f"  {i + 1}. **{c.get('title', 'Channel')}** (`{c.get('id')}`)" for i, c in enumerate(fsub_channels)]
         )
     else:
         fsub_lines = "  *No FSub channels configured*"
+
+    fsub_toggle_label = "📢 FSub: ON" if cfg.get("fsub_enabled") else "📢 FSub: OFF"
+    maint_toggle_label = "🛠️ Maint: ON" if cfg.get("maintenance") else "🛠️ Maint: OFF"
 
     text = (
         "⚙️ **Admin Control Panel**\n\n"
@@ -493,10 +493,7 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
 
     rows = [
         [
-            InlineKeyboardButton(
-                f"📢 FSub: {'ON' if cfg.get('fsub_enabled') else 'OFF'}",
-                callback_data="adm:toggle_fsub",
-            ),
+            InlineKeyboardButton(fsub_toggle_label, callback_data="adm:toggle_fsub"),
             InlineKeyboardButton(
                 f"➕ Add FSub ({len(fsub_channels)}/{db.MAX_FSUB_CHANNELS})",
                 callback_data="adm:add_fsub",
@@ -504,11 +501,11 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
         ]
     ]
 
-    # Individual remove buttons for each configured FSub channel (up to 4)
     if fsub_channels:
-        rem_row = []
-        for i in range(len(fsub_channels)):
-            rem_row.append(InlineKeyboardButton(f"🗑️ #{i + 1}", callback_data=f"adm:rem_fsub:{i}"))
+        rem_row = [
+            InlineKeyboardButton(f"🗑️ #{i + 1}", callback_data=f"adm:rem_fsub:{i}")
+            for i in range(len(fsub_channels))
+        ]
         rows.append(rem_row)
 
     rows.extend([
@@ -518,7 +515,7 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
         ],
         [
             InlineKeyboardButton(f"📊 Limit ({limit_mb} MB)", callback_data="adm:set_limit"),
-            InlineKeyboardButton(f"🛠️ Maint: {'ON' if cfg.get('maintenance') else 'OFF'}", callback_data="adm:toggle_maint"),
+            InlineKeyboardButton(maint_toggle_label, callback_data="adm:toggle_maint"),
         ],
         [
             InlineKeyboardButton("🚫 Ban User", callback_data="adm:ban_user"),
@@ -562,11 +559,13 @@ async def start_cmd(client: Client, message: Message):
     u = message.from_user
     user = await db.get_user(u.id)
     cfg = await db.get_bot_settings()
-    limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
+    limit_mb = int(cfg.get("daily_limit_mb", 20))
+    limit_bytes = limit_mb * 1024 * 1024
 
     is_admin = u.id in ADMIN_IDS
     used = human_size(user.get("daily_used", 0))
     rem = "Unlimited" if is_admin else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
+    limit_display = "Unlimited" if is_admin else f"{limit_mb} MB / Day"
 
     text = (
         f"👋 **Welcome, {u.first_name}!**\n\n"
@@ -574,7 +573,7 @@ async def start_cmd(client: Client, message: Message):
         f"Send any archive file (including password-protected archives) to extract it with **One-Tap Download All** and a **High-Speed Cloud Download Page**.\n\n"
         f"📦 **Supported Formats:**\n"
         f"`.zip` `.rar` `.7z` `.tar` `.tar.gz` `.tgz` `.tar.bz2` `.tar.xz` `.gz` `.iso`\n\n"
-        f"📊 **Daily Limit:** `{'Unlimited' if is_admin else f'{cfg.get(\"daily_limit_mb\", 20)} MB / Day'}`\n"
+        f"📊 **Daily Limit:** `{limit_display}`\n"
         f"📈 **Used Today:** `{used}` | **Remaining:** `{rem}`"
     )
 
@@ -617,15 +616,17 @@ async def myquota_cmd(client: Client, message: Message):
     u = message.from_user
     user = await db.get_user(u.id)
     cfg = await db.get_bot_settings()
-    limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
+    limit_mb = int(cfg.get("daily_limit_mb", 20))
+    limit_bytes = limit_mb * 1024 * 1024
     is_admin = u.id in ADMIN_IDS
     used = human_size(user.get("daily_used", 0))
     rem = "Unlimited" if is_admin else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
+    limit_display = "Unlimited" if is_admin else f"{limit_mb} MB"
 
     await message.reply_text(
         f"📊 **Your Daily Quota**\n\n"
         f"👤 **User ID:** `{u.id}`\n"
-        f"📦 **Daily Limit:** `{'Unlimited' if is_admin else f'{cfg.get(\"daily_limit_mb\", 20)} MB'}`\n"
+        f"📦 **Daily Limit:** `{limit_display}`\n"
         f"📈 **Used Today:** `{used}`\n"
         f"🔋 **Remaining Today:** `{rem}`\n"
         f"⚡ **Total Extractions:** `{user.get('total_extractions', 0)}`"
@@ -1193,7 +1194,7 @@ async def files_page(request: web.Request):
 
     if not meta:
         return web.Response(
-            text="<h2 style='font-family:sans-serif;text-align:center;margin-top:80px;color:#f8fafc;background:#070b14;'>404 — Cloud Link Expired or Not Found</h2>",
+            text="<h2 style='font-family:sans-serif;text-align:center;margin-top:80px;color:#0f172a;background:#f8fafc;'>404 — Cloud Link Expired or Not Found</h2>",
             status=404,
             content_type="text/html",
         )
