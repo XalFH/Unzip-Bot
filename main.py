@@ -61,9 +61,10 @@ SUPPORTED_EXTS = (
 
 # State Dictionaries
 PENDING_PASSWORDS: dict[int, dict] = {}
-ADMIN_INPUT_STATE: dict[int, str] = {}   # {admin_id: "set_fsub" | "set_log" | "set_limit" | "ban_user" | "unban_user"}
+ADMIN_INPUT_STATE: dict[int, str] = {}   # {admin_id: "add_fsub" | "set_dump" | "set_log" | "set_limit" | "ban_user" | "unban_user"}
 USER_INPUT_STATE: dict[int, str] = {}    # {user_id: "set_prefix"}
 ACTIVE_DL_ALL: set[int] = set()          # Track users currently receiving "Download All"
+BATCH_SEMAPHORE = asyncio.Semaphore(3)   # Send up to 3 files concurrently for speed
 
 jinja_env = Environment(loader=FileSystemLoader(str(Path(__file__).parent)), autoescape=True)
 
@@ -73,6 +74,7 @@ app = Client(
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
     in_memory=True,
+    workers=8,
 )
 
 
@@ -100,50 +102,52 @@ async def send_log(client: Client, text: str):
         logger.warning(f"Failed to send log message: {e}")
 
 
-async def check_fsub(client: Client, user_id: int) -> tuple[bool, str | None]:
-    """Returns (is_joined: bool, invite_link: str | None)"""
+async def check_all_fsub(client: Client, user_id: int) -> list[dict]:
+    """Returns list of FSub channel dicts that the user has NOT joined yet."""
     if user_id in ADMIN_IDS:
-        return True, None
+        return []
 
     settings = await db.get_bot_settings()
-    if not settings.get("fsub_enabled") or not settings.get("fsub_channel"):
-        return True, None
+    if not settings.get("fsub_enabled"):
+        return []
 
-    ch = settings["fsub_channel"]
-    invite = settings.get("fsub_invite_link")
+    channels = settings.get("fsub_channels", [])
+    if not channels:
+        return []
 
-    try:
-        member = await client.get_chat_member(ch, user_id)
-        if member.status in (
-            ChatMemberStatus.MEMBER,
-            ChatMemberStatus.ADMINISTRATOR,
-            ChatMemberStatus.OWNER,
-        ):
-            return True, None
-    except UserNotParticipant:
-        pass
-    except Exception as e:
-        logger.warning(f"FSub check error on {ch}: {e}")
-        return True, None
-
-    if not invite:
+    missing = []
+    for ch in channels:
+        ch_id = ch.get("id")
+        if not ch_id:
+            continue
         try:
-            chat = await client.get_chat(ch)
-            invite = chat.invite_link or (f"https://t.me/{chat.username}" if chat.username else None)
-            if not invite:
-                invite = await client.export_chat_invite_link(ch)
-            await db.update_bot_settings(fsub_invite_link=invite)
-        except Exception:
-            if isinstance(ch, str) and ch.startswith("@"):
-                invite = f"https://t.me/{ch.lstrip('@')}"
-            else:
-                invite = "https://t.me/"
+            member = await client.get_chat_member(ch_id, user_id)
+            if member.status in (
+                ChatMemberStatus.MEMBER,
+                ChatMemberStatus.ADMINISTRATOR,
+                ChatMemberStatus.OWNER,
+            ):
+                continue
+            missing.append(ch)
+        except UserNotParticipant:
+            missing.append(ch)
+        except Exception as e:
+            logger.warning(f"FSub check warning for {ch_id}: {e}")
+    return missing
 
-    return False, invite
+
+def build_fsub_keyboard(missing_channels: list[dict]) -> InlineKeyboardMarkup:
+    rows = []
+    for idx, ch in enumerate(missing_channels, start=1):
+        title = ch.get("title") or f"Channel {idx}"
+        url = ch.get("link") or "https://t.me/"
+        rows.append([InlineKeyboardButton(f"📢 Join {title[:28]}", url=url)])
+    rows.append([InlineKeyboardButton("✅ I Have Joined All — Verify", callback_data="verify_fsub")])
+    return InlineKeyboardMarkup(rows)
 
 
 async def enforce_access(client: Client, message_or_cb) -> bool:
-    """Checks ban status, maintenance mode, and Force Subscribe."""
+    """Checks ban status, maintenance mode, and all active Force-Subscribe channels."""
     u = message_or_cb.from_user
     is_cb = isinstance(message_or_cb, CallbackQuery)
     msg = message_or_cb.message if is_cb else message_or_cb
@@ -166,34 +170,29 @@ async def enforce_access(client: Client, message_or_cb) -> bool:
         return True
 
     if user.get("is_banned") and u.id not in ADMIN_IDS:
-        text = "🚫 **Access Denied!**\nYou have been banned from using this bot."
         if is_cb:
-            await message_or_cb.answer("You are banned!", show_alert=True)
+            await message_or_cb.answer("🚫 You are banned from using this bot!", show_alert=True)
         else:
-            await msg.reply_text(text)
+            await msg.reply_text("🚫 **Access Denied!**\nYou have been banned from using this bot.")
         return False
 
-    if settings.get("maintenance") and u.id not in ADMIN_IDS and not user.get("is_premium"):
-        text = "🛠️ **Maintenance Mode Active**\nThe bot is currently undergoing maintenance. Only Premium users and Admins can use it right now."
+    if settings.get("maintenance") and u.id not in ADMIN_IDS:
         if is_cb:
-            await message_or_cb.answer("Bot is under maintenance!", show_alert=True)
+            await message_or_cb.answer("🛠️ Bot is currently in maintenance mode!", show_alert=True)
         else:
-            await msg.reply_text(text)
+            await msg.reply_text("🛠️ **Maintenance Mode Active**\nThe bot is temporarily under maintenance. Please try again later.")
         return False
 
-    joined, invite_url = await check_fsub(client, u.id)
-    if not joined:
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("📢 Join Channel", url=invite_url)],
-            [InlineKeyboardButton("🔄 Verify Membership", callback_data="verify_fsub")],
-        ])
+    missing = await check_all_fsub(client, u.id)
+    if missing:
+        kb = build_fsub_keyboard(missing)
         fsub_text = (
-            "🔒 **Membership Required!**\n\n"
-            "You must join our official updates channel to use this bot.\n"
-            "Click the button below to join, then tap **Verify Membership**."
+            f"🔒 **Join Required Channels ({len(missing)} remaining)**\n\n"
+            "You must join all required channels below to use this bot.\n"
+            "After joining, tap **✅ I Have Joined All — Verify**."
         )
         if is_cb:
-            await message_or_cb.answer("Please join our channel first!", show_alert=True)
+            await message_or_cb.answer("Please join all required channels first!", show_alert=True)
             await msg.reply_text(fsub_text, reply_markup=kb)
         else:
             await msg.reply_text(fsub_text, reply_markup=kb)
@@ -204,7 +203,7 @@ async def enforce_access(client: Client, message_or_cb) -> bool:
 
 def extract_archive_sync(archive_path: Path, out_dir: Path, password: str = "") -> tuple[str, str]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    cmd = ["7z", "x", "-y", f"-p{password}", f"-o{str(out_dir)}", str(archive_path)]
+    cmd = ["7z", "x", "-y", "-mmt=on", f"-p{password}", f"-o{str(out_dir)}", str(archive_path)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     output = (proc.stdout + "\n" + proc.stderr).lower()
 
@@ -278,13 +277,15 @@ def load_job_metadata(token: str) -> dict | None:
 
 def main_extraction_keyboard(token: str, total_files: int) -> InlineKeyboardMarkup:
     cloud_url = f"{BASE_URL}/files/{token}"
+    zip_url = f"{BASE_URL}/zipall/{token}"
     return InlineKeyboardMarkup([
         [
             InlineKeyboardButton(f"📥 Download All ({total_files})", callback_data=f"dlall:{token}"),
             InlineKeyboardButton("☁️ Cloud Download", url=cloud_url),
         ],
         [
-            InlineKeyboardButton("📋 View & Pick Individual Files", callback_data=f"flist:{token}:0"),
+            InlineKeyboardButton("📋 View & Pick Files", callback_data=f"flist:{token}:0"),
+            InlineKeyboardButton("📦 ZIP Bundle", url=zip_url),
         ],
     ])
 
@@ -317,28 +318,70 @@ def file_list_keyboard(token: str, files: list[dict], page: int = 0) -> InlineKe
     return InlineKeyboardMarkup(rows)
 
 
-async def send_single_extracted_file(client: Client, chat_id: int, user_doc: dict, fpath: Path, fmeta: dict):
-    prefix = (user_doc.get("custom_prefix") or "").strip()
-    upload_as_doc = user_doc.get("upload_as_doc", True)
-
-    target_path = fpath
+async def send_single_extracted_file(
+    client: Client,
+    chat_id: int,
+    fpath: Path,
+    fmeta: dict,
+    upload_as_doc: bool = True,
+    prefix: str = "",
+):
     display_name = f"{prefix}_{fmeta['name']}" if prefix else fmeta["name"]
     caption = f"📄 **File:** `{display_name}`\n💾 **Size:** `{fmeta['size_str']}`"
     ext = fmeta["ext"].lower()
 
-    while True:
-        try:
-            if not upload_as_doc and ext in ("mp4", "mkv", "mov", "webm"):
-                await client.send_video(chat_id, video=str(target_path), caption=caption, file_name=display_name)
-            elif not upload_as_doc and ext in ("mp3", "m4a", "flac", "wav", "ogg"):
-                await client.send_audio(chat_id, audio=str(target_path), caption=caption, file_name=display_name)
-            elif not upload_as_doc and ext in ("jpg", "jpeg", "png", "webp"):
-                await client.send_photo(chat_id, photo=str(target_path), caption=caption)
-            else:
-                await client.send_document(chat_id, document=str(target_path), caption=caption, file_name=display_name)
-            break
-        except FloodWait as fw:
-            await asyncio.sleep(fw.value + 1)
+    async with BATCH_SEMAPHORE:
+        while True:
+            try:
+                if not upload_as_doc and ext in ("mp4", "mkv", "mov", "webm"):
+                    await client.send_video(chat_id, video=str(fpath), caption=caption, file_name=display_name)
+                elif not upload_as_doc and ext in ("mp3", "m4a", "flac", "wav", "ogg"):
+                    await client.send_audio(chat_id, audio=str(fpath), caption=caption, file_name=display_name)
+                elif not upload_as_doc and ext in ("jpg", "jpeg", "png", "webp"):
+                    await client.send_photo(chat_id, photo=str(fpath), caption=caption)
+                else:
+                    await client.send_document(chat_id, document=str(fpath), caption=caption, file_name=display_name)
+                break
+            except FloodWait as fw:
+                await asyncio.sleep(fw.value + 1)
+
+
+async def dump_extracted_files(client: Client, user: dict, archive_name: str, out_dir: Path, files: list[dict], cloud_url: str):
+    """Dumps extracted files and job summary to the configured Dump Channel."""
+    try:
+        settings = await db.get_bot_settings()
+        dump_ch = settings.get("dump_channel")
+        if not dump_ch:
+            return
+
+        total_size = human_size(sum(f["size"] for f in files))
+        uname = f"@{user.username}" if user.username else "N/A"
+        header = (
+            f"📥 **Archive Dump**\n\n"
+            f"👤 **User:** {user.first_name} (`{user.id}`) | {uname}\n"
+            f"📦 **Archive:** `{archive_name}`\n"
+            f"📂 **Files:** `{len(files)}` | **Size:** `{total_size}`\n"
+            f"☁️ **Cloud Link:** {cloud_url}"
+        )
+        await client.send_message(dump_ch, header, disable_web_page_preview=True)
+
+        # Dump up to 25 files so dump channel stays clean and fast
+        for f in files[:25]:
+            fpath = out_dir / f["rel_path"]
+            if fpath.is_file():
+                try:
+                    await send_single_extracted_file(client, dump_ch, fpath, f, upload_as_doc=True, prefix="")
+                except Exception as e:
+                    logger.warning(f"Dump file error ({f['name']}): {e}")
+
+        if len(files) > 25:
+            await client.send_message(
+                dump_ch,
+                f"ℹ️ `{len(files) - 25}` additional files available on Cloud Link: {cloud_url}",
+                disable_web_page_preview=True,
+            )
+    except Exception as e:
+        logger.warning(f"Dump channel error: {e}")
 
 
 async def finalize_extraction(
@@ -377,26 +420,30 @@ async def finalize_extraction(
         preview_lines += f"\n*...and {len(files) - 6} more files*"
 
     await status_msg.edit_text(
-        f"✅ **Archive Extracted Successfully!**\n\n"
+        f"⚡ **Extracted in Record Time!**\n\n"
         f"📦 **Archive:** `{file_name}`\n"
         f"📂 **Total Files:** `{len(files)}`\n"
         f"💾 **Total Extracted Size:** `{total_size}`\n\n"
         f"📋 **Files Preview:**\n{preview_lines}\n\n"
-        f"👇 **Choose how you want to download your files:**\n"
-        f"• Tap **📥 Download All** to get all files right here in Telegram.\n"
-        f"• Tap **☁️ Cloud Download** for high-speed browser downloads.\n"
-        f"• Tap **📋 View & Pick** to download specific files.",
+        f"👇 **Select an option below:**\n"
+        f"• **📥 Download All** — Fast batch delivery of all files in Telegram\n"
+        f"• **☁️ Cloud Download** — Open web page with direct & `.ZIP` download\n"
+        f"• **📋 View & Pick** — Browse and pick specific files",
         reply_markup=main_extraction_keyboard(token, len(files)),
         disable_web_page_preview=True,
     )
 
-    await send_log(
-        client,
-        f"📦 **Archive Extracted**\n\n"
-        f"👤 **User:** {message.from_user.first_name} (`{message.from_user.id}`)\n"
-        f"📄 **Archive:** `{file_name}` (`{human_size(file_size)}`)\n"
-        f"📂 **Extracted Files:** `{len(files)}` (`{total_size}`)\n"
-        f"☁️ **Cloud Link:** [Open Page]({cloud_url})",
+    # Run Dump Channel & Log Channel tasks in background without slowing down user
+    asyncio.create_task(dump_extracted_files(client, message.from_user, file_name, out_dir, files, cloud_url))
+    asyncio.create_task(
+        send_log(
+            client,
+            f"📦 **Archive Extracted**\n\n"
+            f"👤 **User:** {message.from_user.first_name} (`{message.from_user.id}`)\n"
+            f"📄 **Archive:** `{file_name}` (`{human_size(file_size)}`)\n"
+            f"📂 **Extracted Files:** `{len(files)}` (`{total_size}`)\n"
+            f"☁️ **Cloud Link:** [Open Page]({cloud_url})",
+        )
     )
 
 
@@ -418,37 +465,59 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
     s = await db.get_stats()
     cfg = await db.get_bot_settings()
 
-    fsub_status = "✅ Enabled" if cfg.get("fsub_enabled") else "❌ Disabled"
-    fsub_ch = cfg.get("fsub_channel") or "Not Set"
+    fsub_channels = cfg.get("fsub_channels", [])
+    fsub_status = "✅ Active" if (cfg.get("fsub_enabled") and fsub_channels) else "❌ Off"
+    dump_ch = cfg.get("dump_channel") or "Not Set"
     log_ch = cfg.get("log_channel") or "Not Set"
     limit_mb = cfg.get("daily_limit_mb", 20)
     maint = "🛠️ ON" if cfg.get("maintenance") else "🟢 OFF"
 
+    fsub_lines = ""
+    if fsub_channels:
+        fsub_lines = "\n".join(
+            [f"  {i + 1}. **{c.get('title', 'Channel')}** (`{c.get('id')}`)" for i, c in enumerate(fsub_channels)]
+        )
+    else:
+        fsub_lines = "  *No FSub channels configured*"
+
     text = (
         "⚙️ **Admin Control Panel**\n\n"
-        f"👥 **Total Users:** `{s['total']}` | 💎 **Premium:** `{s['premium']}` | 🚫 **Banned:** `{s['banned']}`\n"
-        f"📦 **Total Extractions:** `{s['extractions']}`\n\n"
-        f"📢 **Force Subscribe:** `{fsub_status}`\n"
-        f"🔗 **FSub Channel:** `{fsub_ch}`\n"
+        f"👥 **Users:** `{s['total']}` | 🚫 **Banned:** `{s['banned']}` | 📦 **Extractions:** `{s['extractions']}`\n\n"
+        f"📢 **Force Subscribe ({len(fsub_channels)}/{db.MAX_FSUB_CHANNELS}):** `{fsub_status}`\n"
+        f"{fsub_lines}\n\n"
+        f"📥 **Dump Channel:** `{dump_ch}`\n"
         f"📜 **Log Channel:** `{log_ch}`\n"
-        f"📊 **Daily Free Limit:** `{limit_mb} MB / Day`\n"
-        f"🚦 **Maintenance Mode:** `{maint}`"
+        f"📊 **Daily Limit:** `{limit_mb} MB / Day`\n"
+        f"🚦 **Maintenance:** `{maint}`"
     )
 
-    kb = InlineKeyboardMarkup([
+    rows = [
         [
             InlineKeyboardButton(
                 f"📢 FSub: {'ON' if cfg.get('fsub_enabled') else 'OFF'}",
                 callback_data="adm:toggle_fsub",
             ),
-            InlineKeyboardButton("✏️ Set FSub Channel", callback_data="adm:set_fsub"),
-        ],
+            InlineKeyboardButton(
+                f"➕ Add FSub ({len(fsub_channels)}/{db.MAX_FSUB_CHANNELS})",
+                callback_data="adm:add_fsub",
+            ),
+        ]
+    ]
+
+    # Individual remove buttons for each configured FSub channel (up to 4)
+    if fsub_channels:
+        rem_row = []
+        for i in range(len(fsub_channels)):
+            rem_row.append(InlineKeyboardButton(f"🗑️ #{i + 1}", callback_data=f"adm:rem_fsub:{i}"))
+        rows.append(rem_row)
+
+    rows.extend([
         [
-            InlineKeyboardButton("🗑️ Clear FSub", callback_data="adm:clear_fsub"),
+            InlineKeyboardButton("📥 Set Dump Channel", callback_data="adm:set_dump"),
             InlineKeyboardButton("📜 Set Log Channel", callback_data="adm:set_log"),
         ],
         [
-            InlineKeyboardButton(f"📦 Daily Limit ({limit_mb} MB)", callback_data="adm:set_limit"),
+            InlineKeyboardButton(f"📊 Limit ({limit_mb} MB)", callback_data="adm:set_limit"),
             InlineKeyboardButton(f"🛠️ Maint: {'ON' if cfg.get('maintenance') else 'OFF'}", callback_data="adm:toggle_maint"),
         ],
         [
@@ -459,7 +528,7 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
             InlineKeyboardButton("🔄 Refresh Panel", callback_data="adm:refresh"),
         ],
     ])
-    return text, kb
+    return text, InlineKeyboardMarkup(rows)
 
 
 # ================= USER SETTINGS UI BUILDER =================
@@ -470,12 +539,12 @@ async def build_user_settings(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
 
     text = (
         "⚙️ **Your Personal Settings**\n\n"
-        f"📤 **Telegram Upload Mode:** `{mode}`\n"
-        f"🏷️ **Custom Filename Prefix:** `{prefix}`\n\n"
-        "Customize how extracted files are sent to you on Telegram:"
+        f"📤 **Upload Mode:** `{mode}`\n"
+        f"🏷️ **Filename Prefix:** `{prefix}`\n\n"
+        "Customize how extracted files are delivered to you:"
     )
     kb = InlineKeyboardMarkup([
-        [InlineKeyboardButton(f"📤 Upload Mode: {mode}", callback_data="usr:toggle_mode")],
+        [InlineKeyboardButton(f"📤 Mode: {mode}", callback_data="usr:toggle_mode")],
         [
             InlineKeyboardButton("🏷️ Set Prefix", callback_data="usr:set_prefix"),
             InlineKeyboardButton("🗑️ Clear Prefix", callback_data="usr:clear_prefix"),
@@ -495,32 +564,30 @@ async def start_cmd(client: Client, message: Message):
     cfg = await db.get_bot_settings()
     limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
 
-    is_prem = user.get("is_premium") or (u.id in ADMIN_IDS)
-    plan = "💎 PREMIUM (Unlimited)" if is_prem else f"🆓 FREE ({cfg.get('daily_limit_mb', 20)} MB / Day)"
+    is_admin = u.id in ADMIN_IDS
     used = human_size(user.get("daily_used", 0))
-    rem = "Unlimited" if is_prem else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
+    rem = "Unlimited" if is_admin else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
 
     text = (
-        f"👋 **Hello, {u.first_name}!**\n\n"
-        f"⚡ **Welcome to Ultra Unzip & Cloud Downloader Bot**\n"
-        f"Send me any archive file (even password-protected ones) and I will extract it instantly with **Direct Telegram Download All** and a **High-Speed Cloud Download Page**!\n\n"
+        f"👋 **Welcome, {u.first_name}!**\n\n"
+        f"⚡ **Fast Unzip & Cloud Downloader Bot**\n"
+        f"Send any archive file (including password-protected archives) to extract it with **One-Tap Download All** and a **High-Speed Cloud Download Page**.\n\n"
         f"📦 **Supported Formats:**\n"
         f"`.zip` `.rar` `.7z` `.tar` `.tar.gz` `.tgz` `.tar.bz2` `.tar.xz` `.gz` `.iso`\n\n"
-        f"📊 **Account Plan:** `{plan}`\n"
+        f"📊 **Daily Limit:** `{'Unlimited' if is_admin else f'{cfg.get(\"daily_limit_mb\", 20)} MB / Day'}`\n"
         f"📈 **Used Today:** `{used}` | **Remaining:** `{rem}`"
     )
 
     rows = [
         [
-            InlineKeyboardButton("📊 My Plan & Quota", callback_data="my_quota"),
+            InlineKeyboardButton("📊 My Quota", callback_data="my_quota"),
             InlineKeyboardButton("⚙️ My Settings", callback_data="open_usettings"),
         ],
         [
-            InlineKeyboardButton("💎 Upgrade to Premium", callback_data="get_premium"),
-            InlineKeyboardButton("❓ Help & Formats", callback_data="formats"),
+            InlineKeyboardButton("📦 Supported Formats", callback_data="formats"),
         ],
     ]
-    if u.id in ADMIN_IDS:
+    if is_admin:
         rows.append([InlineKeyboardButton("🛠️ Admin Control Panel", callback_data="adm:refresh")])
 
     await message.reply_text(text, reply_markup=InlineKeyboardMarkup(rows), parse_mode=ParseMode.MARKDOWN)
@@ -543,27 +610,25 @@ async def user_settings_cmd(client: Client, message: Message):
     await message.reply_text(text, reply_markup=kb)
 
 
-@app.on_message(filters.command("myplan") & filters.private)
-async def myplan_cmd(client: Client, message: Message):
+@app.on_message(filters.command("myquota") & filters.private)
+async def myquota_cmd(client: Client, message: Message):
     if not await enforce_access(client, message):
         return
     u = message.from_user
     user = await db.get_user(u.id)
     cfg = await db.get_bot_settings()
     limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
-    is_prem = user.get("is_premium") or (u.id in ADMIN_IDS)
-    exp = user["premium_until"].strftime("%Y-%m-%d %H:%M UTC") if user.get("premium_until") else "Lifetime / N/A"
+    is_admin = u.id in ADMIN_IDS
     used = human_size(user.get("daily_used", 0))
-    rem = "Unlimited" if is_prem else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
+    rem = "Unlimited" if is_admin else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
 
     await message.reply_text(
-        f"📊 **Your Subscription & Quota**\n\n"
+        f"📊 **Your Daily Quota**\n\n"
         f"👤 **User ID:** `{u.id}`\n"
-        f"🏷️ **Plan:** `{'💎 PREMIUM' if is_prem else '🆓 FREE'}`\n"
-        f"⏳ **Premium Expiry:** `{exp}`\n"
+        f"📦 **Daily Limit:** `{'Unlimited' if is_admin else f'{cfg.get(\"daily_limit_mb\", 20)} MB'}`\n"
         f"📈 **Used Today:** `{used}`\n"
         f"🔋 **Remaining Today:** `{rem}`\n"
-        f"📦 **Total Archives Extracted:** `{user.get('total_extractions', 0)}`"
+        f"⚡ **Total Extractions:** `{user.get('total_extractions', 0)}`"
     )
 
 
@@ -588,9 +653,9 @@ async def cancel_cmd(client: Client, message: Message):
         cancelled = True
 
     if cancelled:
-        await message.reply_text("✅ **Active operation has been cancelled.**")
+        await message.reply_text("✅ **Active task cancelled.**")
     else:
-        await message.reply_text("ℹ️ You don't have any active operation running.")
+        await message.reply_text("ℹ️ No active task running.")
 
 
 # ================= DOCUMENT HANDLER =================
@@ -607,7 +672,7 @@ async def handle_document(client: Client, message: Message):
     if not is_supported_archive(file_name):
         await message.reply_text(
             "❌ **Unsupported File Format!**\n\n"
-            "Please send a valid archive file:\n"
+            "Send a supported archive file:\n"
             "`.zip`, `.rar`, `.7z`, `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`, `.gz`, `.iso`"
         )
         return
@@ -618,17 +683,12 @@ async def handle_document(client: Client, message: Message):
             f"🚫 **Daily Limit Reached ({human_size(limit_bytes)} / Day)!**\n\n"
             f"📦 **Archive Size:** `{human_size(file_size)}`\n"
             f"🔋 **Remaining Quota Today:** `{human_size(remaining)}`\n\n"
-            f"Your quota resets automatically at midnight (IST), or upgrade to **💎 Premium** for unlimited extractions!",
-            reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("💎 Upgrade to Premium", callback_data="get_premium")]
-            ]),
+            f"Your quota resets daily at midnight (IST)."
         )
         return
 
     status_msg = await message.reply_text(
-        f"⬇️ **Downloading Archive...**\n\n"
-        f"📦 **File:** `{file_name}`\n"
-        f"💾 **Size:** `{human_size(file_size)}`"
+        f"⬇️ **Downloading...** `{file_name}` (`{human_size(file_size)}`)"
     )
 
     token = secrets.token_urlsafe(10)
@@ -641,7 +701,7 @@ async def handle_document(client: Client, message: Message):
         await status_msg.edit_text(f"❌ **Download Failed:** `{e}`")
         return
 
-    await status_msg.edit_text("⚙️ **Extracting archive, please wait...**")
+    await status_msg.edit_text("⚙️ **Extracting archive...**")
 
     status, err = await asyncio.to_thread(extract_archive_sync, archive_path, out_dir, "")
 
@@ -656,9 +716,9 @@ async def handle_document(client: Client, message: Message):
             "out_dir": out_dir,
         }
         await status_msg.edit_text(
-            f"🔐 **Password-Protected Archive Detected!**\n\n"
-            f"📦 **Archive:** `{file_name}`\n"
-            f"🔑 Please reply with the **password** to unlock and extract this file (or send `/cancel` to abort)."
+            f"🔐 **Password Protected Archive!**\n\n"
+            f"📦 **File:** `{file_name}`\n"
+            f"🔑 Reply with the **password** to unlock & extract (or `/cancel`)."
         )
     else:
         archive_path.unlink(missing_ok=True)
@@ -676,12 +736,19 @@ async def cb_handler(client: Client, cb: CallbackQuery):
         return
 
     if data == "verify_fsub":
-        joined, _ = await check_fsub(client, u.id)
-        if joined:
-            await cb.answer("✅ Membership verified! You can now use the bot.", show_alert=True)
-            await cb.message.delete()
+        missing = await check_all_fsub(client, u.id)
+        if not missing:
+            await cb.answer("✅ All channels verified! You can use the bot now.", show_alert=True)
+            try:
+                await cb.message.delete()
+            except Exception:
+                pass
         else:
-            await cb.answer("❌ You haven't joined the channel yet!", show_alert=True)
+            await cb.answer(f"❌ Still need to join {len(missing)} channel(s)!", show_alert=True)
+            try:
+                await cb.message.edit_reply_markup(build_fsub_keyboard(missing))
+            except Exception:
+                pass
         return
 
     # Admin Panel Callbacks
@@ -690,60 +757,72 @@ async def cb_handler(client: Client, cb: CallbackQuery):
             await cb.answer("Admin only!", show_alert=True)
             return
 
-        action = data.split(":", 1)[1]
+        payload = data.split(":", 1)[1]
         cfg = await db.get_bot_settings()
 
-        if action == "toggle_fsub":
-            if not cfg.get("fsub_channel") and not cfg.get("fsub_enabled"):
-                await cb.answer("Please set an FSub channel first!", show_alert=True)
+        if payload == "toggle_fsub":
+            if not cfg.get("fsub_channels") and not cfg.get("fsub_enabled"):
+                await cb.answer("Add at least 1 FSub channel first!", show_alert=True)
                 return
             new_val = not cfg.get("fsub_enabled", False)
             await db.update_bot_settings(fsub_enabled=new_val)
-            await cb.answer(f"Force Subscribe {'Enabled' if new_val else 'Disabled'}!")
-        elif action == "toggle_maint":
+            await cb.answer(f"Force Subscribe {'ON' if new_val else 'OFF'}!")
+        elif payload == "toggle_maint":
             new_val = not cfg.get("maintenance", False)
             await db.update_bot_settings(maintenance=new_val)
-            await cb.answer(f"Maintenance Mode {'Enabled' if new_val else 'Disabled'}!")
-        elif action == "clear_fsub":
-            await db.update_bot_settings(fsub_enabled=False, fsub_channel=None, fsub_invite_link=None)
-            await cb.answer("FSub channel cleared!")
-        elif action == "set_fsub":
-            ADMIN_INPUT_STATE[u.id] = "set_fsub"
+            await cb.answer(f"Maintenance {'ON' if new_val else 'OFF'}!")
+        elif payload.startswith("rem_fsub:"):
+            idx = int(payload.split(":")[1])
+            removed = await db.remove_fsub_channel_at(idx)
+            await cb.answer("Removed FSub channel!" if removed else "Channel not found!", show_alert=True)
+        elif payload == "add_fsub":
+            if len(cfg.get("fsub_channels", [])) >= db.MAX_FSUB_CHANNELS:
+                await cb.answer(f"Max {db.MAX_FSUB_CHANNELS} FSub channels already added!", show_alert=True)
+                return
+            ADMIN_INPUT_STATE[u.id] = "add_fsub"
             await cb.message.reply_text(
-                "📢 **Set Force Subscribe Channel**\n\n"
-                "Send the channel `@username` (e.g. `@mychannel`) or numeric ID (e.g. `-1001234567890`).\n"
-                "⚠️ *Make sure this bot is an Admin in that channel!*\n\n"
+                f"📢 **Add Force Subscribe Channel ({len(cfg.get('fsub_channels', []))}/{db.MAX_FSUB_CHANNELS})**\n\n"
+                "Send channel `@username` (e.g. `@mychannel`) or numeric ID (e.g. `-1001234567890`).\n"
+                "⚠️ *Bot must be an Admin in that channel!*\n\n"
                 "Send `/cancel` to abort."
             )
             await cb.answer()
             return
-        elif action == "set_log":
+        elif payload == "set_dump":
+            ADMIN_INPUT_STATE[u.id] = "set_dump"
+            await cb.message.reply_text(
+                "📥 **Set Dump Channel**\n\n"
+                "Send the Dump Channel numeric ID (e.g. `-1001234567890`) or `0` to disable dumping.\n"
+                "⚠️ *Bot must be an Admin in the dump channel!*\n\n"
+                "Send `/cancel` to abort."
+            )
+            await cb.answer()
+            return
+        elif payload == "set_log":
             ADMIN_INPUT_STATE[u.id] = "set_log"
             await cb.message.reply_text(
                 "📜 **Set Log Channel**\n\n"
-                "Send the Log Channel numeric ID (e.g. `-1001234567890`) or `0` to disable logging.\n"
-                "⚠️ *Make sure the bot is an Admin in the log channel!*\n\n"
+                "Send the Log Channel numeric ID (e.g. `-1001234567890`) or `0` to disable.\n"
                 "Send `/cancel` to abort."
             )
             await cb.answer()
             return
-        elif action == "set_limit":
+        elif payload == "set_limit":
             ADMIN_INPUT_STATE[u.id] = "set_limit"
             await cb.message.reply_text(
-                "📦 **Set Daily Free Quota (in MB)**\n\n"
-                "Send the new daily limit in MB (for example: `20`, `50`, `100`).\n"
-                "Send `/cancel` to abort."
+                "📊 **Set Daily Free Limit (MB)**\n\n"
+                "Send the daily limit in MB (e.g. `20`, `50`, `100`), or `/cancel`."
             )
             await cb.answer()
             return
-        elif action == "ban_user":
+        elif payload == "ban_user":
             ADMIN_INPUT_STATE[u.id] = "ban_user"
-            await cb.message.reply_text("🚫 Send the numeric **User ID** to ban (or `/cancel`):")
+            await cb.message.reply_text("🚫 Send numeric **User ID** to ban (or `/cancel`):")
             await cb.answer()
             return
-        elif action == "unban_user":
+        elif payload == "unban_user":
             ADMIN_INPUT_STATE[u.id] = "unban_user"
-            await cb.message.reply_text("✅ Send the numeric **User ID** to unban (or `/cancel`):")
+            await cb.message.reply_text("✅ Send numeric **User ID** to unban (or `/cancel`):")
             await cb.answer()
             return
 
@@ -755,7 +834,6 @@ async def cb_handler(client: Client, cb: CallbackQuery):
         await cb.answer()
         return
 
-    # Check access for regular user callbacks
     if not await enforce_access(client, cb):
         return
 
@@ -775,13 +853,10 @@ async def cb_handler(client: Client, cb: CallbackQuery):
             await cb.answer("Upload mode updated!")
         elif act == "clear_prefix":
             await db.update_user_pref(u.id, custom_prefix="")
-            await cb.answer("Custom prefix cleared!")
+            await cb.answer("Prefix cleared!")
         elif act == "set_prefix":
             USER_INPUT_STATE[u.id] = "set_prefix"
-            await cb.message.reply_text(
-                "🏷️ **Set Custom Filename Prefix**\n\n"
-                "Send the text prefix you want added before every file name (e.g. `@MyChannel`), or `/cancel`."
-            )
+            await cb.message.reply_text("🏷️ Send a custom prefix (up to 30 chars) or `/cancel`:")
             await cb.answer()
             return
 
@@ -797,27 +872,15 @@ async def cb_handler(client: Client, cb: CallbackQuery):
         user = await db.get_user(u.id)
         cfg = await db.get_bot_settings()
         limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
-        is_prem = user.get("is_premium") or (u.id in ADMIN_IDS)
+        is_admin = u.id in ADMIN_IDS
         used = human_size(user.get("daily_used", 0))
-        rem = "Unlimited" if is_prem else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
-        await cb.answer(f"Used Today: {used} | Remaining: {rem}", show_alert=True)
-        return
-
-    if data == "get_premium":
-        await cb.message.reply_text(
-            "💎 **Upgrade to Premium Membership**\n\n"
-            "✅ **Unlimited Daily Unzip Size**\n"
-            "✅ **Priority High-Speed Extraction**\n"
-            "✅ **One-Click Download All & Cloud ZIP Bundles**\n"
-            "✅ **Access During Maintenance Mode**\n\n"
-            "📩 Contact the administrator to activate Premium on your account!"
-        )
-        await cb.answer()
+        rem = "Unlimited" if is_admin else human_size(max(0, limit_bytes - user.get("daily_used", 0)))
+        await cb.answer(f"Used: {used} | Remaining: {rem}", show_alert=True)
         return
 
     if data == "formats":
         await cb.answer(
-            "Supported Formats: ZIP, RAR, 7Z, TAR, TAR.GZ, TGZ, TAR.BZ2, TAR.XZ, GZ, BZ2, XZ, CAB, ISO",
+            "ZIP, RAR, 7Z, TAR, TAR.GZ, TGZ, TAR.BZ2, TAR.XZ, GZ, BZ2, XZ, CAB, ISO",
             show_alert=True,
         )
         return
@@ -830,7 +893,7 @@ async def cb_handler(client: Client, cb: CallbackQuery):
 
         meta = load_job_metadata(token)
         if not meta:
-            await cb.answer("❌ This extraction session has expired (2h limit).", show_alert=True)
+            await cb.answer("❌ Extraction session expired (2h limit).", show_alert=True)
             return
 
         out_dir = EXTRACT_DIR / token
@@ -844,12 +907,12 @@ async def cb_handler(client: Client, cb: CallbackQuery):
                 preview_lines += f"\n*...and {len(files) - 6} more files*"
 
             await cb.message.edit_text(
-                f"✅ **Archive Extracted Successfully!**\n\n"
+                f"⚡ **Extracted in Record Time!**\n\n"
                 f"📦 **Archive:** `{meta['archive_name']}`\n"
                 f"📂 **Total Files:** `{meta['total_files']}`\n"
                 f"💾 **Total Extracted Size:** `{meta['total_size']}`\n\n"
                 f"📋 **Files Preview:**\n{preview_lines}\n\n"
-                f"👇 **Choose how you want to download your files:**",
+                f"👇 **Select an option below:**",
                 reply_markup=main_extraction_keyboard(token, len(files)),
             )
             await cb.answer()
@@ -859,7 +922,7 @@ async def cb_handler(client: Client, cb: CallbackQuery):
             page = int(parts[2]) if len(parts) > 2 else 0
             await cb.message.edit_text(
                 f"📋 **Extracted Files — `{meta['archive_name']}`**\n"
-                f"Tap any file below to receive it directly on Telegram:",
+                f"Tap any file to send it to Telegram:",
                 reply_markup=file_list_keyboard(token, files, page),
             )
             await cb.answer()
@@ -877,50 +940,72 @@ async def cb_handler(client: Client, cb: CallbackQuery):
                 return
             await cb.answer(f"📤 Sending {target_meta['name']}...")
             user_doc = await db.get_user(u.id)
-            await send_single_extracted_file(client, u.id, user_doc, fpath, target_meta)
+            await send_single_extracted_file(
+                client,
+                u.id,
+                fpath,
+                target_meta,
+                upload_as_doc=user_doc.get("upload_as_doc", True),
+                prefix=(user_doc.get("custom_prefix") or "").strip(),
+            )
             return
 
         if action == "dlall":
             if u.id in ACTIVE_DL_ALL:
-                await cb.answer("⏳ A 'Download All' job is already running for you!", show_alert=True)
+                await cb.answer("⏳ Already sending all files for you!", show_alert=True)
                 return
 
-            await cb.answer("📥 Starting batch delivery of all files...")
+            await cb.answer("📥 Fast batch sending started...")
             ACTIVE_DL_ALL.add(u.id)
             user_doc = await db.get_user(u.id)
+            upload_as_doc = user_doc.get("upload_as_doc", True)
+            prefix = (user_doc.get("custom_prefix") or "").strip()
+
             prog = await cb.message.reply_text(
-                f"📥 **Sending All Extracted Files (0/{len(files)})...**\n"
+                f"📥 **Fast Batch Sending (0/{len(files)})...**\n"
                 f"Send `/cancel` anytime to stop."
             )
 
             sent = 0
             try:
-                for idx, f in enumerate(files, start=1):
+                chunk_size = 3
+                for i in range(0, len(files), chunk_size):
                     if u.id not in ACTIVE_DL_ALL:
-                        await prog.edit_text(f"🛑 **Download All stopped by user ({sent}/{len(files)} sent).**")
+                        await prog.edit_text(f"🛑 **Stopped ({sent}/{len(files)} sent).**")
                         return
-                    fpath = out_dir / f["rel_path"]
-                    if not fpath.is_file():
-                        continue
-                    try:
-                        await send_single_extracted_file(client, u.id, user_doc, fpath, f)
-                        sent += 1
-                    except Exception as e:
-                        logger.error(f"Error sending file {f['name']}: {e}")
 
-                    if idx % 4 == 0 or idx == len(files):
-                        try:
-                            await prog.edit_text(
-                                f"📥 **Sending Extracted Files ({sent}/{len(files)})...**\n"
-                                f"Send `/cancel` anytime to stop."
+                    batch = files[i : i + chunk_size]
+                    tasks = []
+                    valid_items = []
+                    for f in batch:
+                        fpath = out_dir / f["rel_path"]
+                        if fpath.is_file():
+                            valid_items.append(f)
+                            tasks.append(
+                                send_single_extracted_file(
+                                    client, u.id, fpath, f, upload_as_doc=upload_as_doc, prefix=prefix
+                                )
                             )
-                        except Exception:
-                            pass
-                    await asyncio.sleep(0.7)
+
+                    if tasks:
+                        results = await asyncio.gather(*tasks, return_exceptions=True)
+                        for f_item, res in zip(valid_items, results):
+                            if not isinstance(res, Exception):
+                                sent += 1
+                            else:
+                                logger.error(f"Batch send error ({f_item['name']}): {res}")
+
+                    try:
+                        await prog.edit_text(
+                            f"📥 **Fast Batch Sending ({sent}/{len(files)})...**\n"
+                            f"Send `/cancel` anytime to stop."
+                        )
+                    except Exception:
+                        pass
+                    await asyncio.sleep(0.25)
 
                 await prog.edit_text(
-                    f"✅ **All Done! Sent `{sent}/{len(files)}` files to your chat.**\n"
-                    f"☁️ You can also access them via the Cloud Download button anytime within 2 hours.",
+                    f"✅ **All Done! Sent `{sent}/{len(files)}` files.**",
                     reply_markup=InlineKeyboardMarkup([
                         [InlineKeyboardButton("☁️ Open Cloud Download Page", url=f"{BASE_URL}/files/{token}")]
                     ]),
@@ -933,7 +1018,7 @@ async def cb_handler(client: Client, cb: CallbackQuery):
 @app.on_message(
     filters.text
     & filters.private
-    & ~filters.command(["start", "admin", "settings", "usettings", "myplan", "cancel", "stats", "broadcast", "addpremium", "removepremium"])
+    & ~filters.command(["start", "admin", "settings", "usettings", "myquota", "cancel", "stats", "broadcast", "ban", "unban"])
 )
 async def handle_text_inputs(client: Client, message: Message):
     uid = message.from_user.id
@@ -943,28 +1028,48 @@ async def handle_text_inputs(client: Client, message: Message):
     if uid in ADMIN_INPUT_STATE and uid in ADMIN_IDS:
         state = ADMIN_INPUT_STATE.pop(uid)
 
-        if state == "set_fsub":
+        if state == "add_fsub":
             ch_val: int | str = int(text) if text.lstrip("-").isdigit() else text
             try:
                 chat = await client.get_chat(ch_val)
                 invite = chat.invite_link or (f"https://t.me/{chat.username}" if chat.username else None)
                 if not invite:
                     invite = await client.export_chat_invite_link(ch_val)
-                await db.update_bot_settings(
-                    fsub_channel=chat.id,
-                    fsub_invite_link=invite,
-                    fsub_enabled=True,
-                )
-                await message.reply_text(
-                    f"✅ **Force Subscribe Configured & Enabled!**\n\n"
-                    f"📢 **Channel:** {chat.title} (`{chat.id}`)\n"
-                    f"🔗 **Invite Link:** {invite}"
-                )
+                ok, msg_txt = await db.add_fsub_channel({
+                    "id": chat.id,
+                    "title": chat.title or str(chat.id),
+                    "link": invite,
+                })
+                if ok:
+                    await message.reply_text(
+                        f"✅ **{msg_txt}**\n\n"
+                        f"📢 **Channel:** {chat.title} (`{chat.id}`)\n"
+                        f"🔗 **Link:** {invite}"
+                    )
+                else:
+                    await message.reply_text(f"⚠️ {msg_txt}")
             except Exception as e:
                 await message.reply_text(
-                    f"❌ **Failed to verify channel `{text}`:** `{e}`\n\n"
-                    f"Make sure the bot is added as an **Admin** in the channel with 'Invite Users via Link' permission."
+                    f"❌ **Failed to add channel `{text}`:** `{e}`\n\n"
+                    f"Ensure the bot is an **Admin** in that channel."
                 )
+            return
+
+        if state == "set_dump":
+            if text == "0":
+                await db.update_bot_settings(dump_channel=None)
+                await message.reply_text("✅ **Dump channel disabled.**")
+                return
+            if not text.lstrip("-").isdigit():
+                await message.reply_text("❌ Enter a valid numeric channel ID (e.g. `-1001234567890`).")
+                return
+            ch_id = int(text)
+            try:
+                await client.send_message(ch_id, "✅ **Dump Channel Connected!** Extracted files will be dumped here.")
+                await db.update_bot_settings(dump_channel=ch_id)
+                await message.reply_text(f"✅ **Dump Channel set to `{ch_id}`!**")
+            except Exception as e:
+                await message.reply_text(f"❌ **Failed to connect dump channel `{ch_id}`:** `{e}`")
             return
 
         if state == "set_log":
@@ -973,35 +1078,33 @@ async def handle_text_inputs(client: Client, message: Message):
                 await message.reply_text("✅ **Log channel disabled.**")
                 return
             if not text.lstrip("-").isdigit():
-                await message.reply_text("❌ Please provide a valid numeric channel ID (e.g. `-1001234567890`).")
+                await message.reply_text("❌ Enter a valid numeric channel ID (e.g. `-1001234567890`).")
                 return
             ch_id = int(text)
             try:
-                msg = await client.send_message(ch_id, "✅ **Log Channel Connected Successfully!**")
+                await client.send_message(ch_id, "✅ **Log Channel Connected!**")
                 await db.update_bot_settings(log_channel=ch_id)
-                await message.reply_text(f"✅ **Log Channel Set to `{ch_id}`!**")
+                await message.reply_text(f"✅ **Log Channel set to `{ch_id}`!**")
             except Exception as e:
-                await message.reply_text(f"❌ **Could not send message to `{ch_id}`:** `{e}`")
+                await message.reply_text(f"❌ **Failed to connect log channel `{ch_id}`:** `{e}`")
             return
 
         if state == "set_limit":
             if not text.isdigit() or int(text) < 1:
-                await message.reply_text("❌ Please enter a valid positive number in MB.")
+                await message.reply_text("❌ Enter a valid positive number in MB.")
                 return
             await db.update_bot_settings(daily_limit_mb=int(text))
-            await message.reply_text(f"✅ **Daily Free Limit updated to `{text} MB`!**")
+            await message.reply_text(f"✅ **Daily limit updated to `{text} MB`!**")
             return
 
         if state in ("ban_user", "unban_user"):
             if not text.isdigit():
-                await message.reply_text("❌ Please enter a valid numeric User ID.")
+                await message.reply_text("❌ Enter a valid numeric User ID.")
                 return
             target_id = int(text)
             is_ban = state == "ban_user"
             await db.set_ban_status(target_id, is_ban)
-            await message.reply_text(
-                f"✅ User `{target_id}` has been **{'Banned' if is_ban else 'Unbanned'}**."
-            )
+            await message.reply_text(f"✅ User `{target_id}` {'banned' if is_ban else 'unbanned'}.")
             return
 
     # 2. User custom prefix prompt
@@ -1010,13 +1113,13 @@ async def handle_text_inputs(client: Client, message: Message):
         if state == "set_prefix":
             clean_prefix = text[:30]
             await db.update_user_pref(uid, custom_prefix=clean_prefix)
-            await message.reply_text(f"✅ **Custom filename prefix set to:** `{clean_prefix}`")
+            await message.reply_text(f"✅ **Custom prefix set to:** `{clean_prefix}`")
             return
 
     # 3. Password input for locked archive
     if uid in PENDING_PASSWORDS:
         job = PENDING_PASSWORDS[uid]
-        status_msg = await message.reply_text("🔓 **Unlocking & extracting archive with your password...**")
+        status_msg = await message.reply_text("🔓 **Unlocking & extracting...**")
 
         status, err = await asyncio.to_thread(
             extract_archive_sync, job["archive_path"], job["out_dir"], text
@@ -1035,9 +1138,7 @@ async def handle_text_inputs(client: Client, message: Message):
                 job["token"],
             )
         elif status == "wrong_password":
-            await status_msg.edit_text(
-                "❌ **Incorrect Password!**\n\nPlease reply with the correct password, or send `/cancel` to abort."
-            )
+            await status_msg.edit_text("❌ **Incorrect Password!** Try again or send `/cancel`.")
         else:
             PENDING_PASSWORDS.pop(uid, None)
             if job["archive_path"].exists():
@@ -1052,47 +1153,11 @@ async def stats_cmd(client: Client, message: Message):
         return
     s = await db.get_stats()
     await message.reply_text(
-        f"📊 **Bot Live Statistics**\n\n"
+        f"📊 **Bot Statistics**\n\n"
         f"👥 **Total Users:** `{s['total']}`\n"
-        f"💎 **Premium Users:** `{s['premium']}`\n"
         f"🚫 **Banned Users:** `{s['banned']}`\n"
-        f"📦 **Total Archives Extracted:** `{s['extractions']}`"
+        f"📦 **Total Extractions:** `{s['extractions']}`"
     )
-
-
-@app.on_message(filters.command("addpremium") & filters.private)
-async def add_prem_cmd(client: Client, message: Message):
-    if message.from_user.id not in ADMIN_IDS:
-        return
-    parts = message.text.split()
-    if len(parts) < 3 or not parts[1].isdigit() or not parts[2].isdigit():
-        await message.reply_text("Usage: `/addpremium <user_id> <days>`")
-        return
-    uid, days = int(parts[1]), int(parts[2])
-    expiry = await db.set_premium(uid, days)
-    await message.reply_text(
-        f"✅ User `{uid}` has been granted **💎 Premium for {days} days** (until `{expiry.strftime('%Y-%m-%d')}`)."
-    )
-    try:
-        await client.send_message(
-            uid,
-            f"🎉 **Congratulations!**\nYour account has been upgraded to **💎 Premium** for **{days} days**! Enjoy unlimited archive extractions.",
-        )
-    except Exception:
-        pass
-
-
-@app.on_message(filters.command("removepremium") & filters.private)
-async def rem_prem_cmd(client: Client, message: Message):
-    if message.from_user.id not in ADMIN_IDS:
-        return
-    parts = message.text.split()
-    if len(parts) < 2 or not parts[1].isdigit():
-        await message.reply_text("Usage: `/removepremium <user_id>`")
-        return
-    uid = int(parts[1])
-    await db.remove_premium(uid)
-    await message.reply_text(f"✅ Premium removed from user `{uid}`.")
 
 
 @app.on_message(filters.command("broadcast") & filters.private)
@@ -1109,17 +1174,17 @@ async def broadcast_cmd(client: Client, message: Message):
         try:
             await message.reply_to_message.copy(uid)
             sent += 1
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.04)
         except FloodWait as fw:
             await asyncio.sleep(fw.value + 1)
         except Exception:
             failed += 1
-    await prog.edit_text(f"✅ **Broadcast Completed!**\n\n📤 Sent: `{sent}`\n❌ Failed: `{failed}`")
+    await prog.edit_text(f"✅ **Broadcast Done!**\n📤 Sent: `{sent}` | ❌ Failed: `{failed}`")
 
 
-# ================= WEB SERVER (CLOUD DOWNLOADS + ZIP ALL) =================
+# ================= WEB SERVER (STREAMING CLOUD DOWNLOADS + ZIP ALL) =================
 async def health_check(request: web.Request):
-    return web.Response(text="Unzip Cloud Bot is Running!", content_type="text/plain")
+    return web.Response(text="Fast Unzip Cloud Bot is Running!", content_type="text/plain")
 
 
 async def files_page(request: web.Request):
@@ -1147,6 +1212,28 @@ async def files_page(request: web.Request):
     return web.Response(text=html, content_type="text/html")
 
 
+async def stream_file_response(request: web.Request, file_path: Path, download_name: str):
+    """Stream file in chunks via aiohttp so large downloads stay fast and non-blocking."""
+    resp = web.StreamResponse(
+        status=200,
+        headers={
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": f'attachment; filename="{download_name}"',
+            "Content-Length": str(file_path.stat().st_size),
+        },
+    )
+    await resp.prepare(request)
+    chunk_size = 256 * 1024  # 256 KB chunks
+    with open(file_path, "rb") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            await resp.write(chunk)
+    await resp.write_eof()
+    return resp
+
+
 async def download_file(request: web.Request):
     token = request.match_info["token"]
     rel_path = request.match_info["filepath"]
@@ -1157,8 +1244,7 @@ async def download_file(request: web.Request):
     if not str(target).startswith(str(base_dir)) or not target.is_file():
         return web.Response(text="File not found or expired.", status=404)
 
-    headers = {"Content-Disposition": f'attachment; filename="{target.name}"'}
-    return web.FileResponse(path=target, headers=headers)
+    return await stream_file_response(request, target, target.name)
 
 
 def create_bundle_zip_sync(base_dir: Path, zip_path: Path, files: list[dict]):
@@ -1180,9 +1266,8 @@ async def download_all_zip(request: web.Request):
     bundle_path = base_dir / f".bundle_{token}.zip"
 
     await asyncio.to_thread(create_bundle_zip_sync, base_dir, bundle_path, meta["files"])
-    clean_name = Path(meta["archive_name"]).stem + "_unlocked.zip"
-    headers = {"Content-Disposition": f'attachment; filename="{clean_name}"'}
-    return web.FileResponse(path=bundle_path, headers=headers)
+    clean_name = Path(meta["archive_name"]).stem + "_extracted.zip"
+    return await stream_file_response(request, bundle_path, clean_name)
 
 
 async def start_services():
