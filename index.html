@@ -3,889 +3,416 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ archive_name }} — Cloud Downloads</title>
+  <title>{{ archive_name }} — Cloud Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/sass.js/0.11.1/sass.sync.min.js"></script>
-  <style id="compiled-scss-output"></style>
-  <script type="text/scss" id="scss-source">
-    $bg-page: #f8fafc;
-    $bg-surface: #ffffff;
-    $bg-subtle: #f1f5f9;
-    $text-main: #0f172a;
-    $text-muted: #64748b;
-    $border-light: #e2e8f0;
-    $border-focus: #4f46e5;
-    $primary: #4f46e5;
-    $primary-dark: #4338ca;
-    $accent: #0284c7;
-    $emerald: #059669;
-    $emerald-dark: #047857;
-    $radius-lg: 16px;
-    $radius-md: 12px;
-    $radius-sm: 8px;
-    $shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
-    $shadow-hover: 0 12px 28px -4px rgba(79, 70, 229, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
-
-    @mixin card-surface($pad: 16px) {
-      background: $bg-surface;
-      border: 1px solid $border-light;
-      border-radius: $radius-md;
-      padding: $pad;
-      box-shadow: $shadow-card;
-    }
-
-    @mixin flex-between($gap: 12px) {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: $gap;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      background: linear-gradient(180deg, #eef2ff 0%, $bg-page 260px);
-      color: $text-main;
-      min-height: 100vh;
-      padding: 24px 16px 64px;
-      line-height: 1.45;
-    }
-
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .topbar {
-      @include flex-between(12px);
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        font-weight: 700;
-        font-size: 15px;
-        color: $text-main;
-
-        .brand-icon {
-          width: 34px;
-          height: 34px;
-          border-radius: $radius-sm;
-          background: rgba(79, 70, 229, 0.1);
-          color: $primary;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 16px;
-        }
-      }
-
-      .top-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-    }
-
-    .btn-outline {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 8px 13px;
-      border-radius: $radius-sm;
-      border: 1px solid $border-light;
-      background: $bg-surface;
-      color: $text-main;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.16s ease;
-
-      i {
-        color: $primary;
-      }
-
-      &:hover:not(:disabled) {
-        border-color: $border-focus;
-        background: #eef2ff;
-        transform: translateY(-1px);
-      }
-
-      &:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-    }
-
-    .hero {
-      @include card-surface(24px);
-      @include flex-between(18px);
-      border-radius: $radius-lg;
-      margin-bottom: 18px;
-      flex-wrap: wrap;
-
-      .hero-left {
-        flex: 1;
-        min-width: 260px;
-
-        .pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          font-size: 11.5px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.6px;
-          padding: 5px 11px;
-          border-radius: 999px;
-          background: #eef2ff;
-          color: $primary;
-          border: 1px solid #c7d2fe;
-          margin-bottom: 10px;
-        }
-
-        h1 {
-          font-size: 21px;
-          font-weight: 700;
-          color: $text-main;
-          word-break: break-word;
-          margin-bottom: 10px;
-
-          i {
-            color: $primary;
-            margin-right: 8px;
-          }
-        }
-
-        .meta-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 14px;
-          font-size: 13px;
-          color: $text-muted;
-
-          span {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-
-            i {
-              color: $accent;
-            }
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Playfair+Display:wght@600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            pixel: ['"Silkscreen"', 'monospace'],
+            hand: ['"Architects Daughter"', 'cursive'],
+          },
+          colors: {
+            cobalt: '#2563EB',
+            sticky: '#FAF8E4',
+            ink: '#111111',
+          },
+          boxShadow: {
+            sticky: '3px 5px 12px rgba(0, 0, 0, 0.08)',
+            bat: '0 14px 22px rgba(0, 0, 0, 0.18)',
           }
         }
       }
-
-      .hero-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
+    };
+  </script>
+  <style>
+    /* Figma-style wireframe box with 4 corner selection handles */
+    .figma-box {
+      position: relative;
+      border: 1px solid #d1d5db;
     }
-
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 11px 18px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, $primary, $accent);
-      color: #ffffff;
-      text-decoration: none;
-      border: none;
-      font-size: 13.5px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 6px 16px -3px rgba(79, 70, 229, 0.35);
-      transition: all 0.16s ease;
-
-      &:hover {
-        filter: brightness(1.05);
-        transform: translateY(-1px);
-      }
+    .figma-box::before,
+    .figma-box::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #ffffff;
+      border: 1.5px solid #9ca3af;
+      z-index: 10;
     }
+    .figma-box::before { top: -3.5px; left: -3.5px; }
+    .figma-box::after { top: -3.5px; right: -3.5px; }
 
-    .btn-zip {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 18px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, $emerald, $emerald-dark);
-      color: #ffffff;
-      text-decoration: none;
-      font-size: 13.5px;
-      font-weight: 700;
-      box-shadow: 0 6px 16px -3px rgba(5, 150, 105, 0.32);
-      transition: all 0.16s ease;
-
-      &:hover {
-        filter: brightness(1.05);
-        transform: translateY(-1px);
-      }
+    .figma-handles::before,
+    .figma-handles::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #ffffff;
+      border: 1.5px solid #9ca3af;
+      z-index: 10;
     }
+    .figma-handles::before { bottom: -3.5px; left: -3.5px; }
+    .figma-handles::after { bottom: -3.5px; right: -3.5px; }
 
-    .controls-bar {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 10px;
-      margin-bottom: 12px;
-
-      .search-box {
-        position: relative;
-
-        input {
-          width: 100%;
-          padding: 11px 36px 11px 38px;
-          border-radius: 10px;
-          border: 1px solid $border-light;
-          background: $bg-surface;
-          color: $text-main;
-          font-size: 14px;
-          outline: none;
-          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-          transition: border-color 0.16s, box-shadow 0.16s;
-
-          &:focus {
-            border-color: $border-focus;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-          }
-        }
-
-        .search-icon {
-          position: absolute;
-          left: 13px;
-          top: 50%;
-          transform: translateY(-50%);
-          color: $text-muted;
-          pointer-events: none;
-        }
-
-        .clear-btn {
-          position: absolute;
-          right: 11px;
-          top: 50%;
-          transform: translateY(-50%);
-          background: none;
-          border: none;
-          color: $text-muted;
-          cursor: pointer;
-          display: none;
-          font-size: 14px;
-
-          &:hover {
-            color: $text-main;
-          }
-        }
-      }
-
-      .sort-select {
-        padding: 11px 14px;
-        border-radius: 10px;
-        border: 1px solid $border-light;
-        background: $bg-surface;
-        color: $text-main;
-        font-size: 13px;
-        font-weight: 600;
-        outline: none;
-        cursor: pointer;
-
-        &:focus {
-          border-color: $border-focus;
-        }
-      }
-    }
-
-    .toolbar-sub {
-      @include flex-between(10px);
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-
-      .filter-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 7px;
-
-        .chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 12px;
-          border-radius: 999px;
-          border: 1px solid $border-light;
-          background: $bg-surface;
-          color: $text-muted;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.15s ease;
-
-          &:hover {
-            color: $text-main;
-            border-color: #cbd5e1;
-          }
-
-          &.active {
-            background: $primary;
-            color: #ffffff;
-            border-color: $primary;
-          }
-        }
-      }
-
-      .select-tools {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 12.5px;
-        color: $text-muted;
-      }
-    }
-
-    .file-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .file-card {
-      @include card-surface(13px 16px);
-      @include flex-between(12px);
-      transition: transform 0.15s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: $shadow-hover;
-        border-color: #c7d2fe;
-      }
-
-      .file-left {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-        flex: 1;
-
-        .file-check {
-          width: 17px;
-          height: 17px;
-          accent-color: $primary;
-          cursor: pointer;
-          flex-shrink: 0;
-        }
-
-        .file-icon {
-          width: 42px;
-          height: 42px;
-          border-radius: 10px;
-          background: $bg-subtle;
-          border: 1px solid $border-light;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 18px;
-          flex-shrink: 0;
-        }
-
-        .file-details {
-          min-width: 0;
-
-          .file-title {
-            font-size: 14.5px;
-            font-weight: 600;
-            color: $text-main;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-          }
-
-          .file-sub {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-            color: $text-muted;
-            margin-top: 3px;
-            flex-wrap: wrap;
-
-            .ext-badge {
-              display: inline-flex;
-              align-items: center;
-              gap: 4px;
-              padding: 2px 7px;
-              border-radius: 6px;
-              background: $bg-subtle;
-              color: #334155;
-              font-weight: 600;
-              font-size: 11px;
-            }
-          }
-        }
-      }
-
-      .file-actions {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        flex-shrink: 0;
-
-        .icon-btn {
-          width: 36px;
-          height: 36px;
-          border-radius: 9px;
-          border: 1px solid $border-light;
-          background: $bg-surface;
-          color: $text-muted;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: all 0.15s ease;
-
-          &:hover {
-            color: $primary;
-            border-color: $border-focus;
-            background: #eef2ff;
-          }
-        }
-
-        .dl-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 9px 14px;
-          border-radius: 9px;
-          background: $primary;
-          color: #ffffff;
-          text-decoration: none;
-          font-size: 12.5px;
-          font-weight: 700;
-          transition: background 0.15s ease, transform 0.15s ease;
-
-          &:hover {
-            background: $primary-dark;
-            transform: scale(1.02);
-          }
-        }
-      }
-    }
-
-    .empty-state {
-      @include card-surface(42px 20px);
-      text-align: center;
-      color: $text-muted;
-      display: none;
-
-      i {
-        font-size: 30px;
-        color: $primary;
-        margin-bottom: 10px;
-      }
-    }
-
-    /* Preview Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.55);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 120;
-
-      &.open {
-        display: flex;
-      }
-
-      .modal-card {
-        width: 100%;
-        max-width: 760px;
-        max-height: 85vh;
-        background: $bg-surface;
-        border: 1px solid $border-light;
-        border-radius: $radius-lg;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-
-        .modal-header {
-          @include flex-between(12px);
-          padding: 15px 20px;
-          border-bottom: 1px solid $border-light;
-          background: $bg-page;
-
-          .modal-title {
-            font-size: 14.5px;
-            font-weight: 700;
-            color: $text-main;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-
-            i {
-              color: $primary;
-              margin-right: 7px;
-            }
-          }
-        }
-
-        .modal-body {
-          padding: 18px 20px;
-          overflow: auto;
-          flex: 1;
-          background: #ffffff;
-
-          pre {
-            background: #f8fafc;
-            border: 1px solid $border-light;
-            border-radius: 10px;
-            padding: 14px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12.5px;
-            color: #0f172a;
-            white-space: pre-wrap;
-            word-break: break-word;
-          }
-
-          img {
-            max-width: 100%;
-            max-height: 62vh;
-            display: block;
-            margin: 0 auto;
-            border-radius: 10px;
-            border: 1px solid $border-light;
-          }
-        }
-
-        .modal-footer {
-          @include flex-between(10px);
-          padding: 13px 20px;
-          border-top: 1px solid $border-light;
-          background: $bg-page;
-        }
-      }
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #0f172a;
-      color: #ffffff;
-      padding: 10px 15px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: all 0.2s ease;
-      z-index: 150;
-
-      &.show {
-        opacity: 1;
-        transform: translateY(0);
-      }
-
-      i {
-        color: #34d399;
-      }
-    }
-
-    .footer {
-      text-align: center;
-      margin-top: 32px;
-      font-size: 12.5px;
-      color: $text-muted;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-
-      i {
-        color: $primary;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .controls-bar {
-        grid-template-columns: 1fr;
-      }
-
-      .hero-actions {
-        width: 100%;
-
-        .btn-zip {
-          width: 100%;
-          justify-content: center;
-        }
-      }
-
-      .dl-btn span {
-        display: none;
-      }
-
-      .file-actions .dl-btn {
-        padding: 9px 11px;
-      }
+    .pixel-heart {
+      display: inline-block;
+      color: #2563EB;
+      text-shadow: 1px 1px 0 #111111;
     }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div class="topbar">
-      <div class="brand">
-        <span class="brand-icon"><i class="fa-solid fa-box-open"></i></span>
-        <span>Cloud File Vault</span>
-      </div>
-      <div class="top-actions">
-        <button type="button" class="btn-outline" id="dlSelectedBtn" onclick="downloadSelected()" disabled>
-          <i class="fa-solid fa-download"></i> Selected (<span id="selectedCount">0</span>)
-        </button>
-        <button type="button" class="btn-outline" onclick="copyPageLink()">
-          <i class="fa-solid fa-share-nodes"></i> Copy Page Link
-        </button>
-      </div>
-    </div>
+<body class="bg-[#F3F4F6] text-ink antialiased min-h-screen p-2.5 sm:p-6">
 
-    <div class="hero">
-      <div class="hero-left">
-        <div class="pill"><i class="fa-solid fa-cloud-arrow-down"></i> Extracted Cloud Files</div>
-        <h1><i class="fa-solid fa-file-zipper"></i>{{ archive_name }}</h1>
-        <div class="meta-row">
-          <span><i class="fa-solid fa-files"></i> {{ total_files }} Files</span>
-          <span><i class="fa-solid fa-hard-drive"></i> {{ total_size }}</span>
-          <span><i class="fa-solid fa-bolt"></i> Direct Download</span>
-          <span><i class="fa-solid fa-clock"></i> Expires in 2h</span>
+  <!-- Main White Canvas Frame -->
+  <div class="max-w-5xl mx-auto bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-8 relative overflow-hidden">
+
+    <!-- Top Minimal Portfolio-Style Navigation -->
+    <header class="flex items-center justify-between gap-4 pb-6 border-b border-gray-200">
+      <div class="flex items-center gap-2.5">
+        <span class="w-7 h-7 bg-ink text-white rounded flex items-center justify-center text-xs">
+          <i class="fa-solid fa-cube"></i>
+        </span>
+        <span class="font-hand text-sm sm:text-base font-bold tracking-wider uppercase">CLOUD VAULT</span>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          id="dlSelectedBtn"
+          onclick="downloadSelected()"
+          disabled
+          class="figma-box figma-handles bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-hand uppercase tracking-wide flex items-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-download text-cobalt"></i>
+          <span>Selected (<span id="selectedCount">0</span>)</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="copyPageLink()"
+          class="figma-box figma-handles bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-hand uppercase tracking-wide flex items-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-link text-cobalt"></i>
+          <span class="hidden sm:inline">Copy Link</span>
+        </button>
+
+        <span class="text-ink text-lg pl-1 select-none" title="Archive Studio">✳</span>
+      </div>
+    </header>
+
+    <!-- Hero Wireframe Section -->
+    <section class="mt-6 figma-box figma-handles bg-white">
+      <!-- Top Black Strip Header (Inspired by Reference #4) -->
+      <div class="bg-ink text-white px-4 py-2 flex items-center justify-between text-[11px] sm:text-xs font-serif tracking-[0.18em] uppercase">
+        <span>INSTANT ARCHIVE EXTRACTOR™</span>
+        <span class="font-pixel text-[10px] text-blue-400">DIRECT CLOUD</span>
+      </div>
+
+      <div class="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Left Archive Title & Metadata -->
+        <div class="lg:col-span-8 space-y-3">
+          <div class="inline-flex items-center gap-2 text-xs font-hand uppercase text-cobalt tracking-wider">
+            <span class="pixel-heart">♥</span>
+            <span>READY FOR INSTANT DOWNLOAD</span>
+          </div>
+
+          <h1 class="font-serif text-2xl sm:text-3xl font-bold text-ink break-words leading-snug">
+            {{ archive_name }}
+          </h1>
+
+          <p class="font-hand text-xs sm:text-sm uppercase text-gray-700 leading-relaxed tracking-wide">
+            EXTRACTED FILES ARE HOSTED ON HIGH-SPEED CLOUD STORAGE. TAP ANY FILE TO DOWNLOAD IMMEDIATELY OR GRAB THE FULL BUNDLE BELOW.
+          </p>
+
+          <!-- Sticky Note Badges (Inspired by Reference #2) -->
+          <div class="pt-2 flex flex-wrap gap-3">
+            <div class="bg-sticky shadow-sticky px-3.5 py-2 -rotate-1 border border-yellow-200/70">
+              <div class="font-hand text-[11px] text-gray-500 uppercase">Total Files</div>
+              <div class="font-pixel text-sm font-bold text-ink">{{ total_files }} ITEMS</div>
+            </div>
+
+            <div class="bg-sticky shadow-sticky px-3.5 py-2 rotate-1 border border-yellow-200/70">
+              <div class="font-hand text-[11px] text-gray-500 uppercase">Archive Size</div>
+              <div class="font-pixel text-sm font-bold text-cobalt">{{ total_size }}</div>
+            </div>
+
+            <div class="bg-sticky shadow-sticky px-3.5 py-2 -rotate-1 border border-yellow-200/70">
+              <div class="font-hand text-[11px] text-gray-500 uppercase">Link Expiry</div>
+              <div class="font-pixel text-sm font-bold text-ink">2 HOURS</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Electric Cobalt Action Card -->
+        <div class="lg:col-span-4 flex flex-col justify-between bg-cobalt text-white p-5 relative">
+          <div class="flex items-center justify-between mb-4">
+            <span class="bg-yellow-300 text-ink font-pixel text-[10px] font-bold px-2 py-0.5 uppercase">
+              ALL-IN-ONE
+            </span>
+            <i class="fa-solid fa-file-zipper text-xl text-white/90"></i>
+          </div>
+
+          <div class="mb-5">
+            <div class="font-serif text-xl font-bold tracking-wide uppercase">FULL ZIP BUNDLE</div>
+            <p class="font-hand text-xs text-blue-100 uppercase mt-1">
+              DOWNLOAD ALL {{ total_files }} UNLOCKED FILES IN A SINGLE CLICK.
+            </p>
+          </div>
+
+          <a
+            href="{{ zip_all_url }}"
+            class="w-full bg-white text-ink hover:bg-yellow-300 font-pixel text-xs font-bold uppercase py-3 px-4 text-center flex items-center justify-center gap-2 transition shadow-sm"
+          >
+            <i class="fa-solid fa-download text-cobalt"></i>
+            <span>Download All (.ZIP)</span>
+          </a>
         </div>
       </div>
-      <div class="hero-actions">
-        <a class="btn-zip" href="{{ zip_all_url }}">
-          <i class="fa-solid fa-file-archive"></i> Download All (.ZIP)
-        </a>
-      </div>
-    </div>
+    </section>
 
-    <div class="controls-bar">
-      <div class="search-box">
-        <i class="fa-solid fa-magnifying-glass search-icon"></i>
-        <input
-          type="text"
-          id="searchInput"
-          placeholder="Search files by name or extension..."
-          oninput="applyFilters()"
-        />
-        <button type="button" class="clear-btn" id="clearSearchBtn" onclick="clearSearch()" title="Clear search">
-          <i class="fa-solid fa-circle-xmark"></i>
-        </button>
-      </div>
-      <select class="sort-select" id="sortSelect" onchange="applyFilters()">
-        <option value="default">Sort: Default</option>
-        <option value="name-asc">Name (A → Z)</option>
-        <option value="name-desc">Name (Z → A)</option>
-        <option value="size-desc">Size (Large → Small)</option>
-        <option value="size-asc">Size (Small → Large)</option>
-      </select>
-    </div>
+    <!-- Search, Sort & Filter Toolbar -->
+    <section class="mt-7 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <!-- Search Input -->
+        <div class="sm:col-span-8 relative figma-box bg-white">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+          <input
+            type="text"
+            id="searchInput"
+            oninput="applyFilters()"
+            placeholder="SEARCH FILES BY TITLE OR EXTENSION..."
+            class="w-full pl-9 pr-9 py-2.5 text-xs sm:text-sm font-hand uppercase tracking-wider text-ink placeholder-gray-400 bg-transparent focus:outline-none"
+          />
+          <button
+            type="button"
+            id="clearSearchBtn"
+            onclick="clearSearch()"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-ink text-xs"
+            title="Clear search"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
 
-    <div class="toolbar-sub">
-      <div class="filter-chips" id="filterChips">
-        <button type="button" class="chip active" data-cat="all" onclick="setCategory('all', this)">
-          <i class="fa-solid fa-layer-group"></i> All
-        </button>
-        <button type="button" class="chip" data-cat="media" onclick="setCategory('media', this)">
-          <i class="fa-solid fa-photo-film"></i> Media
-        </button>
-        <button type="button" class="chip" data-cat="doc" onclick="setCategory('doc', this)">
-          <i class="fa-solid fa-file-lines"></i> Docs & PDF
-        </button>
-        <button type="button" class="chip" data-cat="code" onclick="setCategory('code', this)">
-          <i class="fa-solid fa-code"></i> Code & Data
-        </button>
-        <button type="button" class="chip" data-cat="archive" onclick="setCategory('archive', this)">
-          <i class="fa-solid fa-file-zipper"></i> Archives
-        </button>
-        <button type="button" class="chip" data-cat="other" onclick="setCategory('other', this)">
-          <i class="fa-solid fa-cube"></i> Other
-        </button>
+        <!-- Sort Dropdown -->
+        <div class="sm:col-span-4 figma-box bg-white">
+          <select
+            id="sortSelect"
+            onchange="applyFilters()"
+            class="w-full h-full px-3 py-2.5 text-xs font-hand uppercase tracking-wider text-ink bg-transparent focus:outline-none cursor-pointer"
+          >
+            <option value="default">SORT: DEFAULT ORDER</option>
+            <option value="name-asc">NAME: A → Z</option>
+            <option value="name-desc">NAME: Z → A</option>
+            <option value="size-desc">SIZE: LARGEST FIRST</option>
+            <option value="size-asc">SIZE: SMALLEST FIRST</option>
+          </select>
+        </div>
       </div>
 
-      <div class="select-tools">
-        <button type="button" class="btn-outline" onclick="toggleSelectAll(true)">
-          <i class="fa-solid fa-check-double"></i> Select Visible
-        </button>
-        <button type="button" class="btn-outline" onclick="toggleSelectAll(false)">
-          <i class="fa-solid fa-xmark"></i> Clear
-        </button>
-      </div>
-    </div>
+      <!-- Category Chips & Bulk Select -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap gap-1.5" id="filterChips">
+          <button type="button" class="chip active px-3 py-1 text-xs font-hand uppercase border border-ink bg-ink text-white transition" data-cat="all" onclick="setCategory('all', this)">
+            All Files
+          </button>
+          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="media" onclick="setCategory('media', this)">
+            Media
+          </button>
+          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="doc" onclick="setCategory('doc', this)">
+            Docs & PDF
+          </button>
+          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="code" onclick="setCategory('code', this)">
+            Code & Data
+          </button>
+          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="archive" onclick="setCategory('archive', this)">
+            Archives
+          </button>
+          <button type="button" class="chip px-3 py-1 text-xs font-hand uppercase border border-gray-300 bg-white text-gray-700 hover:border-ink transition" data-cat="other" onclick="setCategory('other', this)">
+            Other
+          </button>
+        </div>
 
-    <div class="file-list" id="fileList">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleSelectAll(true)" class="text-xs font-hand uppercase text-cobalt hover:underline">
+            [Select All]
+          </button>
+          <button type="button" onclick="toggleSelectAll(false)" class="text-xs font-hand uppercase text-gray-500 hover:underline">
+            [Clear]
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Files List -->
+    <section class="mt-5 space-y-2.5" id="fileList">
       {% for file in files %}
       <div
-        class="file-card"
+        class="file-card group figma-box bg-white hover:border-cobalt transition p-3 sm:p-4 flex items-center justify-between gap-3"
         data-name="{{ file.name | lower }}"
         data-ext="{{ file.ext | lower }}"
         data-size="{{ file.size }}"
         data-url="{{ file.dl_url }}"
       >
-        <div class="file-left">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
           <input
             type="checkbox"
-            class="file-check"
+            class="file-check w-4 h-4 accent-cobalt cursor-pointer flex-shrink-0"
             onchange="updateSelectedCounter()"
             aria-label="Select {{ file.name }}"
           />
-          <div class="file-icon">
+
+          <div class="file-icon w-10 h-10 border border-gray-200 bg-gray-50 flex items-center justify-center text-base flex-shrink-0">
             <i class="fa-solid fa-file"></i>
           </div>
-          <div class="file-details">
-            <div class="file-title" title="{{ file.rel_path }}">{{ file.name }}</div>
-            <div class="file-sub">
-              <span><i class="fa-solid fa-weight-hanging"></i> {{ file.size_str }}</span>
-              <span class="ext-badge"><i class="fa-solid fa-tag"></i> .{{ file.ext }}</span>
+
+          <div class="min-w-0 flex-1">
+            <div class="file-title font-serif font-bold text-sm sm:text-base text-ink truncate" title="{{ file.rel_path }}">
+              {{ file.name }}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] font-hand uppercase text-gray-500">
+              <span>{{ file.size_str }}</span>
+              <span>•</span>
+              <span class="bg-sticky border border-yellow-200 px-1.5 py-0.2 text-ink font-bold">.{{ file.ext }}</span>
             </div>
           </div>
         </div>
 
-        <div class="file-actions">
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <button
             type="button"
-            class="icon-btn preview-trigger"
-            title="Preview file"
+            class="preview-trigger w-8 h-8 sm:w-9 sm:h-9 border border-gray-300 bg-white hover:border-ink text-gray-600 hover:text-ink flex items-center justify-center transition"
+            title="Quick Preview"
             onclick="openPreview('{{ file.dl_url }}', '{{ file.name | e }}', '{{ file.ext | lower }}')"
           >
-            <i class="fa-solid fa-eye"></i>
+            <i class="fa-solid fa-eye text-xs"></i>
           </button>
+
           <button
             type="button"
-            class="icon-btn"
-            title="Copy direct link"
+            class="w-8 h-8 sm:w-9 sm:h-9 border border-gray-300 bg-white hover:border-ink text-gray-600 hover:text-ink flex items-center justify-center transition"
+            title="Copy Direct URL"
             onclick="copyFileUrl('{{ file.dl_url }}', '{{ file.name | e }}')"
           >
-            <i class="fa-solid fa-copy"></i>
+            <i class="fa-solid fa-copy text-xs"></i>
           </button>
-          <a class="dl-btn" href="{{ file.dl_url }}" download>
-            <i class="fa-solid fa-download"></i> <span>Download</span>
+
+          <a
+            href="{{ file.dl_url }}"
+            download
+            class="bg-cobalt hover:bg-blue-700 text-white font-pixel text-[11px] uppercase px-3 sm:px-4 py-2 sm:py-2.5 flex items-center gap-1.5 transition"
+          >
+            <i class="fa-solid fa-download"></i>
+            <span class="hidden sm:inline">DL</span>
           </a>
         </div>
       </div>
       {% endfor %}
+    </section>
+
+    <!-- Empty Filter State -->
+    <div id="emptyState" class="hidden mt-6 figma-box bg-sticky/60 p-8 text-center">
+      <div class="font-pixel text-lg text-ink mb-1">NO FILES FOUND</div>
+      <p class="font-hand text-xs uppercase text-gray-600">TRY CLEARING YOUR SEARCH OR SWITCHING THE CATEGORY FILTER.</p>
     </div>
 
-    <div class="empty-state" id="emptyState">
-      <i class="fa-solid fa-folder-open"></i>
-      <p>No files match your current search or filter.</p>
-    </div>
+    <!-- Bottom Footer Wireframe (Inspired by Reference #1) -->
+    <footer class="mt-10 pt-6 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2 font-pixel text-xs sm:text-sm tracking-widest text-gray-300 select-none">
+        <span>FILES</span>
+        <span class="text-cobalt">♥</span>
+        <span>READY</span>
+      </div>
 
-    <div class="footer">
-      <i class="fa-solid fa-shield-check"></i>
-      <span>Fast Unzip & Cloud Download Service</span>
-    </div>
+      <div class="bg-sticky shadow-sticky px-3 py-1.5 rotate-1 border border-yellow-200/80 font-hand text-[11px] uppercase text-ink">
+        AUTO-DELETES AFTER 2 HOURS FOR PRIVACY
+      </div>
+    </footer>
   </div>
 
   <!-- Preview Modal -->
-  <div class="modal-backdrop" id="previewModal" onclick="closePreviewOnBackdrop(event)">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title" id="previewTitle">
-          <i class="fa-solid fa-file-lines"></i> Preview
-        </div>
-        <button type="button" class="icon-btn" onclick="closePreview()" title="Close preview">
+  <div id="previewModal" onclick="closePreviewOnBackdrop(event)" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 items-center justify-center p-4">
+    <div class="figma-box figma-handles bg-white w-full max-w-3xl max-h-[85vh] flex flex-col shadow-xl">
+      <div class="bg-ink text-white px-4 py-3 flex items-center justify-between gap-3">
+        <div id="previewTitle" class="font-pixel text-xs truncate">PREVIEW</div>
+        <button type="button" onclick="closePreview()" class="text-white hover:text-yellow-300 text-sm">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <div class="modal-body" id="previewBody"></div>
-      <div class="modal-footer">
-        <button type="button" class="btn-outline" onclick="closePreview()">Close</button>
-        <a class="btn-primary" id="previewDownloadLink" href="#" download>
+      <div id="previewBody" class="p-4 sm:p-6 overflow-auto flex-1 bg-white"></div>
+      <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+        <button type="button" onclick="closePreview()" class="border border-gray-300 bg-white px-3 py-1.5 font-hand text-xs uppercase">
+          Close
+        </button>
+        <a id="previewDownloadLink" href="#" download class="bg-cobalt text-white font-pixel text-xs uppercase px-4 py-2 flex items-center gap-2">
           <i class="fa-solid fa-download"></i> Download File
         </a>
       </div>
     </div>
   </div>
 
-  <div class="toast" id="toast">
-    <i class="fa-solid fa-circle-check"></i>
-    <span id="toastText">Copied!</span>
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-ink text-white font-pixel text-[11px] px-4 py-2.5 border border-gray-700 shadow-lg opacity-0 translate-y-3 pointer-events-none transition-all duration-200 z-50 flex items-center gap-2">
+    <span class="text-blue-400">♥</span>
+    <span id="toastText">COPIED!</span>
   </div>
 
   <script>
-    // Compile embedded SCSS to CSS in the browser
-    (function compileScss() {
-      const scssEl = document.getElementById('scss-source');
-      const outEl = document.getElementById('compiled-scss-output');
-      if (scssEl && outEl && typeof Sass !== 'undefined') {
-        Sass.compile(scssEl.textContent, function (result) {
-          if (result && result.text) {
-            outEl.textContent = result.text;
-          }
-        });
-      }
-    })();
-
     const ICON_MAP = {
-      png: ['fa-solid fa-file-image', '#0284c7', 'media'],
-      jpg: ['fa-solid fa-file-image', '#0284c7', 'media'],
-      jpeg: ['fa-solid fa-file-image', '#0284c7', 'media'],
-      gif: ['fa-solid fa-file-image', '#0284c7', 'media'],
-      webp: ['fa-solid fa-file-image', '#0284c7', 'media'],
-      svg: ['fa-solid fa-bezier-curve', '#0284c7', 'media'],
-      mp4: ['fa-solid fa-file-video', '#7c3aed', 'media'],
-      mkv: ['fa-solid fa-file-video', '#7c3aed', 'media'],
-      mov: ['fa-solid fa-file-video', '#7c3aed', 'media'],
-      avi: ['fa-solid fa-file-video', '#7c3aed', 'media'],
-      webm: ['fa-solid fa-file-video', '#7c3aed', 'media'],
-      mp3: ['fa-solid fa-file-audio', '#db2777', 'media'],
-      wav: ['fa-solid fa-file-audio', '#db2777', 'media'],
-      flac: ['fa-solid fa-file-audio', '#db2777', 'media'],
-      m4a: ['fa-solid fa-file-audio', '#db2777', 'media'],
-      ogg: ['fa-solid fa-file-audio', '#db2777', 'media'],
-      pdf: ['fa-solid fa-file-pdf', '#e11d48', 'doc'],
-      doc: ['fa-solid fa-file-word', '#2563eb', 'doc'],
-      docx: ['fa-solid fa-file-word', '#2563eb', 'doc'],
+      png: ['fa-solid fa-file-image', '#2563EB', 'media'],
+      jpg: ['fa-solid fa-file-image', '#2563EB', 'media'],
+      jpeg: ['fa-solid fa-file-image', '#2563EB', 'media'],
+      gif: ['fa-solid fa-file-image', '#2563EB', 'media'],
+      webp: ['fa-solid fa-file-image', '#2563EB', 'media'],
+      svg: ['fa-solid fa-bezier-curve', '#2563EB', 'media'],
+      mp4: ['fa-solid fa-file-video', '#111111', 'media'],
+      mkv: ['fa-solid fa-file-video', '#111111', 'media'],
+      mov: ['fa-solid fa-file-video', '#111111', 'media'],
+      avi: ['fa-solid fa-file-video', '#111111', 'media'],
+      webm: ['fa-solid fa-file-video', '#111111', 'media'],
+      mp3: ['fa-solid fa-file-audio', '#2563EB', 'media'],
+      wav: ['fa-solid fa-file-audio', '#2563EB', 'media'],
+      flac: ['fa-solid fa-file-audio', '#2563EB', 'media'],
+      m4a: ['fa-solid fa-file-audio', '#2563EB', 'media'],
+      ogg: ['fa-solid fa-file-audio', '#2563EB', 'media'],
+      pdf: ['fa-solid fa-file-pdf', '#DC2626', 'doc'],
+      doc: ['fa-solid fa-file-word', '#2563EB', 'doc'],
+      docx: ['fa-solid fa-file-word', '#2563EB', 'doc'],
       xls: ['fa-solid fa-file-excel', '#059669', 'doc'],
       xlsx: ['fa-solid fa-file-excel', '#059669', 'doc'],
       csv: ['fa-solid fa-file-csv', '#059669', 'doc'],
-      ppt: ['fa-solid fa-file-powerpoint', '#ea580c', 'doc'],
-      pptx: ['fa-solid fa-file-powerpoint', '#ea580c', 'doc'],
-      txt: ['fa-solid fa-file-lines', '#475569', 'doc'],
-      md: ['fa-solid fa-file-lines', '#475569', 'doc'],
-      html: ['fa-solid fa-file-code', '#ea580c', 'code'],
-      css: ['fa-solid fa-file-code', '#0284c7', 'code'],
-      scss: ['fa-solid fa-file-code', '#db2777', 'code'],
-      js: ['fa-solid fa-file-code', '#ca8a04', 'code'],
-      ts: ['fa-solid fa-file-code', '#2563eb', 'code'],
-      py: ['fa-solid fa-file-code', '#16a34a', 'code'],
-      php: ['fa-solid fa-file-code', '#4f46e5', 'code'],
-      json: ['fa-solid fa-file-code', '#d97706', 'code'],
-      xml: ['fa-solid fa-file-code', '#ea580c', 'code'],
-      sql: ['fa-solid fa-database', '#0d9488', 'code'],
-      sh: ['fa-solid fa-terminal', '#334155', 'code'],
-      zip: ['fa-solid fa-file-zipper', '#d97706', 'archive'],
-      rar: ['fa-solid fa-file-zipper', '#d97706', 'archive'],
-      '7z': ['fa-solid fa-file-zipper', '#d97706', 'archive'],
-      tar: ['fa-solid fa-file-zipper', '#d97706', 'archive'],
-      gz: ['fa-solid fa-file-zipper', '#d97706', 'archive'],
-      iso: ['fa-solid fa-compact-disc', '#7c3aed', 'archive'],
-      apk: ['fa-brands fa-android', '#16a34a', 'other'],
-      exe: ['fa-brands fa-windows', '#0284c7', 'other'],
+      ppt: ['fa-solid fa-file-powerpoint', '#EA580C', 'doc'],
+      pptx: ['fa-solid fa-file-powerpoint', '#EA580C', 'doc'],
+      txt: ['fa-solid fa-file-lines', '#111111', 'doc'],
+      md: ['fa-solid fa-file-lines', '#111111', 'doc'],
+      html: ['fa-solid fa-file-code', '#2563EB', 'code'],
+      css: ['fa-solid fa-file-code', '#2563EB', 'code'],
+      scss: ['fa-solid fa-file-code', '#2563EB', 'code'],
+      js: ['fa-solid fa-file-code', '#111111', 'code'],
+      ts: ['fa-solid fa-file-code', '#2563EB', 'code'],
+      py: ['fa-solid fa-file-code', '#111111', 'code'],
+      php: ['fa-solid fa-file-code', '#2563EB', 'code'],
+      json: ['fa-solid fa-file-code', '#111111', 'code'],
+      xml: ['fa-solid fa-file-code', '#111111', 'code'],
+      sql: ['fa-solid fa-database', '#2563EB', 'code'],
+      sh: ['fa-solid fa-terminal', '#111111', 'code'],
+      zip: ['fa-solid fa-file-zipper', '#111111', 'archive'],
+      rar: ['fa-solid fa-file-zipper', '#111111', 'archive'],
+      '7z': ['fa-solid fa-file-zipper', '#111111', 'archive'],
+      tar: ['fa-solid fa-file-zipper', '#111111', 'archive'],
+      gz: ['fa-solid fa-file-zipper', '#111111', 'archive'],
+      iso: ['fa-solid fa-compact-disc', '#2563EB', 'archive'],
+      apk: ['fa-brands fa-android', '#059669', 'other'],
+      exe: ['fa-brands fa-windows', '#2563EB', 'other'],
     };
 
     const TEXT_EXTS = new Set([
@@ -900,7 +427,7 @@
 
     allCards.forEach(card => {
       const ext = (card.dataset.ext || '').toLowerCase();
-      const info = ICON_MAP[ext] || ['fa-solid fa-file', '#4f46e5', 'other'];
+      const info = ICON_MAP[ext] || ['fa-solid fa-file', '#111111', 'other'];
       card.dataset.cat = info[2];
 
       const iconBox = card.querySelector('.file-icon');
@@ -915,15 +442,19 @@
 
     function setCategory(cat, btn) {
       activeCategory = cat;
-      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('.chip').forEach(c => {
+        c.classList.remove('active', 'bg-ink', 'text-white', 'border-ink');
+        c.classList.add('bg-white', 'text-gray-700', 'border-gray-300');
+      });
+      btn.classList.remove('bg-white', 'text-gray-700', 'border-gray-300');
+      btn.classList.add('active', 'bg-ink', 'text-white', 'border-ink');
       applyFilters();
     }
 
     function clearSearch() {
       const input = document.getElementById('searchInput');
       input.value = '';
-      document.getElementById('clearSearchBtn').style.display = 'none';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
       applyFilters();
       input.focus();
     }
@@ -931,7 +462,9 @@
     function applyFilters() {
       const input = document.getElementById('searchInput');
       const q = input.value.trim().toLowerCase();
-      document.getElementById('clearSearchBtn').style.display = q ? 'block' : 'none';
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (q) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
 
       const sortBy = document.getElementById('sortSelect').value;
       const sorted = [...allCards].sort((a, b) => {
@@ -952,15 +485,14 @@
         fileListEl.appendChild(card);
       });
 
-      document.getElementById('emptyState').style.display = visibleCount === 0 ? 'block' : 'none';
+      const emptyEl = document.getElementById('emptyState');
+      if (visibleCount === 0) emptyEl.classList.remove('hidden');
+      else emptyEl.classList.add('hidden');
       updateSelectedCounter();
     }
 
     function updateSelectedCounter() {
-      const checked = allCards.filter(card => {
-        const cb = card.querySelector('.file-check');
-        return cb && cb.checked;
-      });
+      const checked = allCards.filter(card => card.querySelector('.file-check')?.checked);
       document.getElementById('selectedCount').textContent = checked.length;
       document.getElementById('dlSelectedBtn').disabled = checked.length === 0;
     }
@@ -976,16 +508,12 @@
     }
 
     function downloadSelected() {
-      const checked = allCards.filter(card => {
-        const cb = card.querySelector('.file-check');
-        return cb && cb.checked;
-      });
+      const checked = allCards.filter(card => card.querySelector('.file-check')?.checked);
       if (!checked.length) return;
-
-      showToast(`Starting download for ${checked.length} file(s)...`);
+      showToast(`DOWNLOADING ${checked.length} FILE(S)...`);
       checked.forEach((card, idx) => {
         const url = card.dataset.url;
-        const name = card.querySelector('.file-title')?.textContent || 'file';
+        const name = card.querySelector('.file-title')?.textContent.trim() || 'file';
         setTimeout(() => {
           const a = document.createElement('a');
           a.href = url;
@@ -1003,31 +531,35 @@
       const bodyEl = document.getElementById('previewBody');
       const dlLink = document.getElementById('previewDownloadLink');
 
-      titleEl.innerHTML = `<i class="fa-solid fa-eye"></i> ${name}`;
+      titleEl.textContent = name;
       dlLink.href = url;
       dlLink.setAttribute('download', name);
-      bodyEl.innerHTML = `<p style="color:#64748b;font-size:13.5px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading preview...</p>`;
-      modal.classList.add('open');
+      bodyEl.innerHTML = `<p class="font-hand text-xs uppercase text-gray-500">LOADING PREVIEW...</p>`;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
 
       if (IMG_EXTS.has(ext)) {
-        bodyEl.innerHTML = `<img src="${url}" alt="${name}" />`;
+        bodyEl.innerHTML = `<img src="${url}" alt="${name}" class="max-w-full max-h-[60vh] mx-auto border border-gray-200" />`;
       } else {
         try {
           const res = await fetch(url);
           const text = await res.text();
-          const trimmed = text.length > 100000 ? text.slice(0, 100000) + '\n\n... [Preview truncated]' : text;
+          const trimmed = text.length > 100000 ? text.slice(0, 100000) + '\n\n... [TRUNCATED]' : text;
           const pre = document.createElement('pre');
+          pre.className = 'bg-gray-50 border border-gray-200 p-4 text-xs font-mono text-ink whitespace-pre-wrap break-words';
           pre.textContent = trimmed;
           bodyEl.innerHTML = '';
           bodyEl.appendChild(pre);
         } catch (err) {
-          bodyEl.innerHTML = `<p style="color:#e11d48;font-size:13.5px;">Unable to load preview for this file.</p>`;
+          bodyEl.innerHTML = `<p class="font-hand text-xs uppercase text-red-600">UNABLE TO LOAD PREVIEW.</p>`;
         }
       }
     }
 
     function closePreview() {
-      document.getElementById('previewModal').classList.remove('open');
+      const modal = document.getElementById('previewModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function closePreviewOnBackdrop(e) {
@@ -1037,9 +569,11 @@
     function showToast(msg) {
       const toast = document.getElementById('toast');
       document.getElementById('toastText').textContent = msg;
-      toast.classList.add('show');
+      toast.classList.remove('opacity-0', 'translate-y-3');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 2200);
     }
 
     function copyText(text, label) {
@@ -1062,11 +596,11 @@
 
     function copyFileUrl(relUrl, fileName) {
       const fullUrl = new URL(relUrl, window.location.origin).href;
-      copyText(fullUrl, `Copied link for ${fileName}`);
+      copyText(fullUrl, `COPIED: ${fileName}`);
     }
 
     function copyPageLink() {
-      copyText(window.location.href, 'Copied cloud page link!');
+      copyText(window.location.href, 'PAGE LINK COPIED!');
     }
   </script>
 </body>
