@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 — Page Not Found</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            cobalt: '#2563EB',
+            ink: '#0F172A',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .figma-btn {
+      position: relative;
+      border: 1px solid #CBD5E1;
+    }
+    .figma-btn::before,
+    .figma-btn::after,
+    .figma-btn span.h-bl,
+    .figma-btn span.h-br {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #FFFFFF;
+      border: 1.5px solid #94A3B8;
+    }
+    .figma-btn::before { top: -3.5px; left: -3.5px; }
+    .figma-btn::after { top: -3.5px; right: -3.5px; }
+    .figma-btn span.h-bl { bottom: -3.5px; left: -3.5px; }
+    .figma-btn span.h-br { bottom: -3.5px; right: -3.5px; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(-1.5deg); }
+    }
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(7px) rotate(1.5deg); }
+    }
+    .bat-top {
+      animation: floatSlow 4.5s ease-in-out infinite;
+      filter: drop-shadow(0 16px 14px rgba(15, 23, 42, 0.2));
+    }
+    .bat-bottom {
+      animation: floatReverse 5s ease-in-out infinite;
+      filter: drop-shadow(0 18px 16px rgba(15, 23, 42, 0.22));
+    }
+  </style>
+</head>
+<body class="bg-[#F4F5F7] text-ink font-sans antialiased min-h-screen flex items-center justify-center p-3 sm:p-6">
+
+  <div class="w-full max-w-5xl min-h-[84vh] bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+
+    <!-- Top Header -->
+    <div class="flex items-center justify-between z-10">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 bg-ink text-white rounded-lg flex items-center justify-center text-xs">
+          <i class="fa-solid fa-box-open"></i>
+        </span>
+        <span class="text-sm font-extrabold tracking-tight text-ink">Cloud Vault</span>
+      </div>
+      <span class="text-xs font-mono font-semibold text-slate-400">ERROR 404</span>
+    </div>
+
+    <!-- Center 404 + Two Origami Bats -->
+    <div class="relative my-auto py-12 flex flex-col items-center justify-center text-center">
+
+      <!-- Top-Left Origami Bat -->
+      <svg class="bat-top w-28 sm:w-40 md:w-44 h-auto sm:absolute sm:left-8 md:left-16 sm:-top-6 mb-4 sm:mb-0 select-none" viewBox="0 0 260 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="130,52 92,34 45,14 10,58 55,58" fill="#1F2937"/>
+        <polygon points="130,52 55,58 10,58 46,74 96,72" fill="#111827"/>
+        <polygon points="130,52 96,72 46,74 82,88 112,86" fill="#374151"/>
+        <polygon points="130,52 112,86 116,108 130,96" fill="#1F2937"/>
+        <polygon points="130,52 168,34 215,14 250,58 205,58" fill="#374151"/>
+        <polygon points="130,52 205,58 250,58 214,74 164,72" fill="#111827"/>
+        <polygon points="130,52 164,72 214,74 178,88 148,86" fill="#1F2937"/>
+        <polygon points="130,52 148,86 144,108 130,96" fill="#111827"/>
+        <polygon points="121,42 124,22 130,36" fill="#111827"/>
+        <polygon points="139,42 136,22 130,36" fill="#374151"/>
+        <polygon points="121,42 130,36 139,42 130,96" fill="#111827"/>
+        <polygon points="130,36 139,42 130,96" fill="#1F2937"/>
+        <polygon points="124,92 130,136 136,92" fill="#111827"/>
+      </svg>
+
+      <!-- Crisp 404 Heading -->
+      <div class="font-mono text-7xl sm:text-8xl md:text-9xl font-extrabold tracking-tight leading-none select-none z-10">
+        <span class="text-ink">4</span><span class="text-cobalt">0</span><span class="text-ink">4</span>
+      </div>
+
+      <h1 class="text-lg sm:text-xl font-bold text-ink mt-4 z-10">
+        This download link doesn't exist
+      </h1>
+
+      <p class="text-xs sm:text-sm text-slate-500 max-w-md mt-1.5 z-10">
+        The link may have expired after its 2-hour window or the token is invalid. Send your archive to the bot again to generate a fresh link.
+      </p>
+
+      <!-- Figma-Handle Back Button -->
+      <a
+        href="{{ bot_url }}"
+        class="figma-btn mt-7 inline-flex items-center gap-2.5 bg-white hover:bg-slate-50 px-5 py-2.5 text-xs sm:text-sm font-bold text-ink transition z-10"
+      >
+        <span class="h-bl"></span>
+        <span class="h-br"></span>
+        <span>Back to Telegram Bot</span>
+        <i class="fa-solid fa-arrow-right text-cobalt text-xs"></i>
+      </a>
+
+      <!-- Bottom-Right Larger Origami Bat -->
+      <svg class="bat-bottom w-36 sm:w-52 md:w-60 h-auto sm:absolute sm:right-4 md:right-10 sm:-bottom-10 mt-6 sm:mt-0 select-none" viewBox="0 0 260 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="130,52 92,34 45,14 10,58 55,58" fill="#1F2937"/>
+        <polygon points="130,52 55,58 10,58 46,74 96,72" fill="#111827"/>
+        <polygon points="130,52 96,72 46,74 82,88 112,86" fill="#374151"/>
+        <polygon points="130,52 112,86 116,108 130,96" fill="#1F2937"/>
+        <polygon points="130,52 168,34 215,14 250,58 205,58" fill="#374151"/>
+        <polygon points="130,52 205,58 250,58 214,74 164,72" fill="#111827"/>
+        <polygon points="130,52 164,72 214,74 178,88 148,86" fill="#1F2937"/>
+        <polygon points="130,52 148,86 144,108 130,96" fill="#111827"/>
+        <polygon points="121,42 124,22 130,36" fill="#111827"/>
+        <polygon points="139,42 136,22 130,36" fill="#374151"/>
+        <polygon points="121,42 130,36 139,42 130,96" fill="#111827"/>
+        <polygon points="130,36 139,42 130,96" fill="#1F2937"/>
+        <polygon points="124,92 130,136 136,92" fill="#111827"/>
+      </svg>
+
+    </div>
+
+    <div class="h-2"></div>
+  </div>
+
+</body>
+</html>
