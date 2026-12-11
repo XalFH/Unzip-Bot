@@ -31,7 +31,6 @@
     };
   </script>
   <style>
-    /* Subtle Figma-style corner nodes */
     .wireframe-box {
       position: relative;
       border: 1px solid #E2E8F0;
@@ -65,7 +64,6 @@
 </head>
 <body class="bg-[#F4F5F7] text-ink font-sans antialiased min-h-screen p-3 sm:p-6">
 
-  <!-- Main White Studio Frame -->
   <div class="max-w-5xl mx-auto bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-8">
 
     <!-- Top Header -->
@@ -76,7 +74,7 @@
         </div>
         <div>
           <div class="text-sm font-extrabold tracking-tight text-ink">Cloud Vault</div>
-          <div class="text-[11px] font-medium text-slate-500">Fast Archive Extractor</div>
+          <div class="text-[11px] font-medium text-slate-500">Universal File Viewer & Downloader</div>
         </div>
       </div>
 
@@ -89,7 +87,7 @@
           class="wireframe-box wireframe-bottom bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed px-3.5 py-2 text-xs font-semibold text-ink flex items-center gap-2 transition cursor-pointer"
         >
           <i class="fa-solid fa-download text-cobalt"></i>
-          <span>Download Selected (<span id="selectedCount">0</span>)</span>
+          <span>Selected (<span id="selectedCount">0</span>)</span>
         </button>
 
         <button
@@ -105,17 +103,15 @@
 
     <!-- Hero Wireframe Section -->
     <section class="mt-6 wireframe-box wireframe-bottom bg-white">
-      <!-- Top Status Bar -->
       <div class="bg-ink text-white px-4 py-2 flex items-center justify-between text-xs font-medium">
         <span class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>Extraction Complete • Ready to Download</span>
+          <span>Extraction Complete • Universal Viewer Ready</span>
         </span>
         <span class="font-mono text-[11px] text-blue-300">DIRECT CLOUD</span>
       </div>
 
       <div class="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <!-- Left Archive Info -->
         <div class="lg:col-span-8 space-y-4">
           <div>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-cobalt text-xs font-semibold border border-blue-100 mb-2.5">
@@ -125,11 +121,10 @@
               {{ archive_name }}
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
-              Tap <strong>Download</strong> on any individual file below, or download everything together in one ZIP bundle.
+              Tap the <strong>Eye icon</strong> to preview any file format online, or tap <strong>Download</strong> to save directly.
             </p>
           </div>
 
-          <!-- Sticky Note Stats Cards -->
           <div class="flex flex-wrap gap-3 pt-1">
             <div class="bg-sticky shadow-sticky border border-amber-200/80 rounded-lg px-4 py-2.5 -rotate-1">
               <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Files</div>
@@ -148,7 +143,6 @@
           </div>
         </div>
 
-        <!-- Right Cobalt Download All Card -->
         <div class="lg:col-span-4 bg-cobalt text-white rounded-xl p-5 flex flex-col justify-between shadow-sm">
           <div class="flex items-center justify-between mb-3">
             <span class="bg-amber-300 text-ink font-mono text-[11px] font-bold px-2.5 py-0.5 rounded">
@@ -178,14 +172,13 @@
     <!-- Search, Sort & Filter Controls -->
     <section class="mt-6 space-y-3">
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-        <!-- Search Box -->
         <div class="sm:col-span-8 relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
           <input
             type="text"
             id="searchInput"
             oninput="applyFilters()"
-            placeholder="Search files by name or extension (e.g. .pdf, .mp4, index)..."
+            placeholder="Search files by name or extension..."
             class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm text-ink placeholder-slate-400 focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/15 transition"
           />
           <button
@@ -199,7 +192,6 @@
           </button>
         </div>
 
-        <!-- Sort Select -->
         <div class="sm:col-span-4">
           <select
             id="sortSelect"
@@ -215,7 +207,6 @@
         </div>
       </div>
 
-      <!-- Filter Chips & Bulk Selection -->
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div class="flex flex-wrap gap-1.5" id="filterChips">
           <button type="button" class="chip active px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-ink bg-ink text-white transition cursor-pointer" data-cat="all" onclick="setCategory('all', this)">
@@ -289,9 +280,9 @@
         <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           <button
             type="button"
-            class="preview-trigger w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-cobalt hover:text-cobalt text-slate-500 flex items-center justify-center transition cursor-pointer"
-            title="Preview File"
-            onclick="openPreview('{{ file.dl_url }}', '{{ file.name | e }}', '{{ file.ext | lower }}')"
+            class="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-cobalt hover:text-cobalt text-slate-500 flex items-center justify-center transition cursor-pointer"
+            title="Universal Preview"
+            onclick="openPreview('{{ file.view_url }}', '{{ file.dl_url }}', '{{ file.name | e }}', '{{ file.ext | lower }}', '{{ file.size_str }}')"
           >
             <i class="fa-solid fa-eye text-xs"></i>
           </button>
@@ -318,14 +309,12 @@
       {% endfor %}
     </section>
 
-    <!-- Empty Filter State -->
     <div id="emptyState" class="hidden mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
       <i class="fa-solid fa-folder-open text-2xl text-slate-400 mb-2"></i>
       <div class="text-sm font-bold text-ink">No matching files found</div>
       <p class="text-xs text-slate-500 mt-1">Try clearing your search query or switching back to "All Files".</p>
     </div>
 
-    <!-- Clean Footer -->
     <footer class="mt-8 pt-5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
       <div class="flex items-center gap-2 font-semibold text-slate-600">
         <i class="fa-solid fa-shield-halved text-cobalt"></i>
@@ -335,23 +324,36 @@
     </footer>
   </div>
 
-  <!-- Preview Modal -->
-  <div id="previewModal" onclick="closePreviewOnBackdrop(event)" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 w-full max-w-3xl max-h-[85vh] flex flex-col shadow-xl overflow-hidden">
+  <!-- Universal File Viewer Modal -->
+  <div id="previewModal" onclick="closePreviewOnBackdrop(event)" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl border border-slate-200 w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-        <div id="previewTitle" class="text-sm font-bold text-ink truncate">Preview</div>
-        <button type="button" onclick="closePreview()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+        <div class="min-w-0 flex items-center gap-2.5">
+          <span id="previewBadge" class="font-mono text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-cobalt">VIEWER</span>
+          <div id="previewTitle" class="text-sm font-bold text-ink truncate">Preview</div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button type="button" id="copyContentBtn" onclick="copyPreviewText()" class="hidden px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
+            <i class="fa-solid fa-copy mr-1"></i> Copy Text
+          </button>
+          <button type="button" onclick="closePreview()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
       </div>
-      <div id="previewBody" class="p-5 overflow-auto flex-1 bg-white"></div>
-      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-        <button type="button" onclick="closePreview()" class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
-          Close
-        </button>
-        <a id="previewDownloadLink" href="#" download class="bg-cobalt hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-2">
-          <i class="fa-solid fa-download"></i> Download File
-        </a>
+
+      <div id="previewBody" class="p-4 sm:p-6 overflow-auto flex-1 bg-white"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div id="previewMeta" class="text-xs font-mono text-slate-500"></div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closePreview()" class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+            Close
+          </button>
+          <a id="previewDownloadLink" href="#" download class="bg-cobalt hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-2">
+            <i class="fa-solid fa-download"></i> Download File
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -370,6 +372,8 @@
       gif: ['fa-solid fa-file-image', '#2563EB', 'media'],
       webp: ['fa-solid fa-file-image', '#2563EB', 'media'],
       svg: ['fa-solid fa-bezier-curve', '#2563EB', 'media'],
+      bmp: ['fa-solid fa-file-image', '#2563EB', 'media'],
+      ico: ['fa-solid fa-file-image', '#2563EB', 'media'],
       mp4: ['fa-solid fa-file-video', '#7C3AED', 'media'],
       mkv: ['fa-solid fa-file-video', '#7C3AED', 'media'],
       mov: ['fa-solid fa-file-video', '#7C3AED', 'media'],
@@ -380,6 +384,7 @@
       flac: ['fa-solid fa-file-audio', '#DB2777', 'media'],
       m4a: ['fa-solid fa-file-audio', '#DB2777', 'media'],
       ogg: ['fa-solid fa-file-audio', '#DB2777', 'media'],
+      aac: ['fa-solid fa-file-audio', '#DB2777', 'media'],
       pdf: ['fa-solid fa-file-pdf', '#DC2626', 'doc'],
       doc: ['fa-solid fa-file-word', '#2563EB', 'doc'],
       docx: ['fa-solid fa-file-word', '#2563EB', 'doc'],
@@ -400,6 +405,9 @@
       json: ['fa-solid fa-file-code', '#D97706', 'code'],
       xml: ['fa-solid fa-file-code', '#EA580C', 'code'],
       sql: ['fa-solid fa-database', '#0D9488', 'code'],
+      db: ['fa-solid fa-database', '#0D9488', 'code'],
+      sqlite: ['fa-solid fa-database', '#0D9488', 'code'],
+      session: ['fa-solid fa-key', '#2563EB', 'code'],
       sh: ['fa-solid fa-terminal', '#334155', 'code'],
       zip: ['fa-solid fa-file-zipper', '#D97706', 'archive'],
       rar: ['fa-solid fa-file-zipper', '#D97706', 'archive'],
@@ -411,13 +419,12 @@
       exe: ['fa-brands fa-windows', '#0284C7', 'other'],
     };
 
-    const TEXT_EXTS = new Set([
-      'txt', 'md', 'log', 'json', 'xml', 'csv', 'yaml', 'yml', 'ini', 'toml', 'env',
-      'html', 'css', 'scss', 'js', 'ts', 'jsx', 'tsx', 'py', 'php', 'java', 'c', 'cpp', 'h', 'sh', 'sql'
-    ]);
-    const IMG_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
+    const IMG_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico']);
+    const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'ogg', 'mkv']);
+    const AUDIO_EXTS = new Set(['mp3', 'wav', 'm4a', 'aac', 'flac', 'ogg']);
 
     let activeCategory = 'all';
+    let lastPreviewedText = '';
     const fileListEl = document.getElementById('fileList');
     const allCards = Array.from(fileListEl.querySelectorAll('.file-card'));
 
@@ -429,11 +436,6 @@
       const iconBox = card.querySelector('.file-icon');
       iconBox.style.color = info[1];
       iconBox.innerHTML = `<i class="${info[0]}"></i>`;
-
-      if (!TEXT_EXTS.has(ext) && !IMG_EXTS.has(ext)) {
-        const pBtn = card.querySelector('.preview-trigger');
-        if (pBtn) pBtn.style.display = 'none';
-      }
     });
 
     function setCategory(cat, btn) {
@@ -521,39 +523,151 @@
       });
     }
 
-    async function openPreview(url, name, ext) {
+    function buildHexDump(buffer, maxBytes = 8192) {
+      const bytes = new Uint8Array(buffer.slice(0, maxBytes));
+      const lines = [];
+      for (let i = 0; i < bytes.length; i += 16) {
+        const chunk = bytes.slice(i, i + 16);
+        const offset = i.toString(16).padStart(8, '0');
+        const hex = Array.from(chunk).map(b => b.toString(16).padStart(2, '0')).join(' ').padEnd(47, ' ');
+        const ascii = Array.from(chunk).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join('');
+        lines.push(`${offset}  ${hex}  |${ascii}|`);
+      }
+      if (buffer.byteLength > maxBytes) {
+        lines.push(`\n... [Showing first ${maxBytes} bytes of ${buffer.byteLength} total bytes]`);
+      }
+      return lines.join('\n');
+    }
+
+    function isLikelyText(buffer) {
+      const bytes = new Uint8Array(buffer.slice(0, 4096));
+      if (bytes.length === 0) return true;
+      let nonPrintable = 0;
+      for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (b === 0) return false;
+        if (b < 9 || (b > 13 && b < 32)) nonPrintable++;
+      }
+      return (nonPrintable / bytes.length) < 0.1;
+    }
+
+    async function openPreview(viewUrl, dlUrl, name, ext, sizeStr) {
       const modal = document.getElementById('previewModal');
       const titleEl = document.getElementById('previewTitle');
+      const badgeEl = document.getElementById('previewBadge');
+      const metaEl = document.getElementById('previewMeta');
       const bodyEl = document.getElementById('previewBody');
       const dlLink = document.getElementById('previewDownloadLink');
+      const copyBtn = document.getElementById('copyContentBtn');
 
+      lastPreviewedText = '';
+      copyBtn.classList.add('hidden');
       titleEl.textContent = name;
-      dlLink.href = url;
+      badgeEl.textContent = `.${ext.toUpperCase()}`;
+      metaEl.textContent = `Size: ${sizeStr}`;
+      dlLink.href = dlUrl;
       dlLink.setAttribute('download', name);
-      bodyEl.innerHTML = `<p class="text-xs font-medium text-slate-500">Loading preview...</p>`;
+      bodyEl.innerHTML = `<div class="py-12 text-center text-xs font-medium text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2 text-cobalt"></i>Loading file viewer...</div>`;
       modal.classList.remove('hidden');
       modal.classList.add('flex');
 
+      // 1. Image Viewer
       if (IMG_EXTS.has(ext)) {
-        bodyEl.innerHTML = `<img src="${url}" alt="${name}" class="max-w-full max-h-[60vh] mx-auto rounded-lg border border-slate-200" />`;
-      } else {
-        try {
-          const res = await fetch(url);
-          const text = await res.text();
-          const trimmed = text.length > 100000 ? text.slice(0, 100000) + '\n\n... [Preview truncated]' : text;
+        badgeEl.textContent = 'IMAGE';
+        bodyEl.innerHTML = `<img src="${viewUrl}" alt="${name}" class="max-w-full max-h-[62vh] mx-auto rounded-xl border border-slate-200 shadow-xs" />`;
+        return;
+      }
+
+      // 2. Video Player
+      if (VIDEO_EXTS.has(ext)) {
+        badgeEl.textContent = 'VIDEO';
+        bodyEl.innerHTML = `
+          <video controls autoplay class="w-full max-h-[62vh] rounded-xl bg-black mx-auto">
+            <source src="${viewUrl}" />
+            Your browser cannot play this video format inline. Use the Download button below.
+          </video>`;
+        return;
+      }
+
+      // 3. Audio Player
+      if (AUDIO_EXTS.has(ext)) {
+        badgeEl.textContent = 'AUDIO';
+        bodyEl.innerHTML = `
+          <div class="py-10 px-4 text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-pink-50 text-pink-600 flex items-center justify-center text-2xl mx-auto">
+              <i class="fa-solid fa-music"></i>
+            </div>
+            <div class="text-sm font-bold text-ink">${name}</div>
+            <audio controls autoplay class="w-full max-w-md mx-auto">
+              <source src="${viewUrl}" />
+            </audio>
+          </div>`;
+        return;
+      }
+
+      // 4. Native PDF Viewer
+      if (ext === 'pdf') {
+        badgeEl.textContent = 'PDF DOCUMENT';
+        bodyEl.innerHTML = `<iframe src="${viewUrl}" class="w-full h-[64vh] rounded-xl border border-slate-200"></iframe>`;
+        return;
+      }
+
+      // 5. Universal Text / Code / SQLite / Binary Hex Inspector
+      try {
+        const res = await fetch(viewUrl);
+        if (!res.ok) {
+          bodyEl.innerHTML = `<p class="text-xs font-semibold text-red-600">File expired or unavailable (404).</p>`;
+          return;
+        }
+        const buffer = await res.arrayBuffer();
+
+        if (isLikelyText(buffer)) {
+          badgeEl.textContent = 'TEXT / CODE';
+          const decoder = new TextDecoder('utf-8', { fatal: false });
+          const fullText = decoder.decode(buffer);
+          lastPreviewedText = fullText;
+          copyBtn.classList.remove('hidden');
+
+          const trimmed = fullText.length > 150000 ? fullText.slice(0, 150000) + '\n\n... [Preview truncated at 150 KB]' : fullText;
           const pre = document.createElement('pre');
-          pre.className = 'bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-mono text-ink whitespace-pre-wrap break-words';
-          pre.textContent = trimmed;
+          pre.className = 'bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-mono text-ink whitespace-pre-wrap break-words leading-relaxed';
+          pre.textContent = trimmed || '(Empty file)';
           bodyEl.innerHTML = '';
           bodyEl.appendChild(pre);
-        } catch (err) {
-          bodyEl.innerHTML = `<p class="text-xs font-medium text-red-600">Unable to load preview for this file.</p>`;
+        } else {
+          badgeEl.textContent = 'BINARY / HEX INSPECTOR';
+          const hexText = buildHexDump(buffer, 8192);
+          lastPreviewedText = hexText;
+          copyBtn.classList.remove('hidden');
+
+          const wrapper = document.createElement('div');
+          wrapper.className = 'space-y-3';
+          wrapper.innerHTML = `
+            <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2 text-xs text-amber-900">
+              <span><i class="fa-solid fa-microchip mr-1.5"></i>Binary file detected (<strong>.${ext}</strong>) — Showing Hex & ASCII Inspector</span>
+              <span class="font-mono font-bold">${buffer.byteLength.toLocaleString()} bytes</span>
+            </div>`;
+          const pre = document.createElement('pre');
+          pre.className = 'bg-slate-900 text-emerald-300 rounded-xl p-4 text-[11px] sm:text-xs font-mono overflow-x-auto leading-relaxed';
+          pre.textContent = hexText;
+          wrapper.appendChild(pre);
+          bodyEl.innerHTML = '';
+          bodyEl.appendChild(wrapper);
         }
+      } catch (err) {
+        bodyEl.innerHTML = `<p class="text-xs font-semibold text-red-600">Unable to load preview for this file.</p>`;
       }
+    }
+
+    function copyPreviewText() {
+      if (!lastPreviewedText) return;
+      copyText(lastPreviewedText, 'File content copied to clipboard!');
     }
 
     function closePreview() {
       const modal = document.getElementById('previewModal');
+      const bodyEl = document.getElementById('previewBody');
+      bodyEl.innerHTML = ''; // Stop any playing video/audio immediately
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
