@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import mimetypes
 import os
 import secrets
 import shutil
@@ -10,7 +11,13 @@ import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
-# Create event loop before importing Pyrogram/Kurigram for Python 3.11+ compatibility
+# Enable uvloop for ultra-fast async I/O on Linux/Docker
+try:
+    import uvloop
+    asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
+except Exception:
+    pass
+
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
 
@@ -61,10 +68,11 @@ SUPPORTED_EXTS = (
 
 # State Dictionaries
 PENDING_PASSWORDS: dict[int, dict] = {}
-ADMIN_INPUT_STATE: dict[int, str] = {}   # {admin_id: "add_fsub" | "set_dump" | "set_log" | "set_limit" | "ban_user" | "unban_user"}
-USER_INPUT_STATE: dict[int, str] = {}    # {user_id: "set_prefix"}
-ACTIVE_DL_ALL: set[int] = set()          # Track users currently receiving "Download All"
-BATCH_SEMAPHORE = asyncio.Semaphore(3)   # Send up to 3 files concurrently for speed
+ADMIN_INPUT_STATE: dict[int, str] = {}
+USER_INPUT_STATE: dict[int, str] = {}
+ACTIVE_DL_ALL: set[int] = set()
+BATCH_SEMAPHORE = asyncio.Semaphore(5)  # 5 concurrent file deliveries for speed
+BOT_USERNAME = ""
 
 jinja_env = Environment(loader=FileSystemLoader(str(Path(__file__).parent)), autoescape=True)
 
@@ -74,7 +82,8 @@ app = Client(
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
     in_memory=True,
-    workers=8,
+    workers=16,
+    max_concurrent_transmissions=6,
 )
 
 
@@ -103,7 +112,6 @@ async def send_log(client: Client, text: str):
 
 
 async def check_all_fsub(client: Client, user_id: int) -> list[dict]:
-    """Returns list of FSub channel dicts that the user has NOT joined yet."""
     if user_id in ADMIN_IDS:
         return []
 
@@ -115,11 +123,10 @@ async def check_all_fsub(client: Client, user_id: int) -> list[dict]:
     if not channels:
         return []
 
-    missing = []
-    for ch in channels:
+    async def _check_one(ch: dict):
         ch_id = ch.get("id")
         if not ch_id:
-            continue
+            return None
         try:
             member = await client.get_chat_member(ch_id, user_id)
             if member.status in (
@@ -127,13 +134,16 @@ async def check_all_fsub(client: Client, user_id: int) -> list[dict]:
                 ChatMemberStatus.ADMINISTRATOR,
                 ChatMemberStatus.OWNER,
             ):
-                continue
-            missing.append(ch)
+                return None
+            return ch
         except UserNotParticipant:
-            missing.append(ch)
+            return ch
         except Exception as e:
             logger.warning(f"FSub check warning for {ch_id}: {e}")
-    return missing
+            return None
+
+    results = await asyncio.gather(*[_check_one(c) for c in channels])
+    return [c for c in results if c is not None]
 
 
 def build_fsub_keyboard(missing_channels: list[dict]) -> InlineKeyboardMarkup:
@@ -147,7 +157,6 @@ def build_fsub_keyboard(missing_channels: list[dict]) -> InlineKeyboardMarkup:
 
 
 async def enforce_access(client: Client, message_or_cb) -> bool:
-    """Checks ban status, maintenance mode, and all active Force-Subscribe channels."""
     u = message_or_cb.from_user
     is_cb = isinstance(message_or_cb, CallbackQuery)
     msg = message_or_cb.message if is_cb else message_or_cb
@@ -156,15 +165,16 @@ async def enforce_access(client: Client, message_or_cb) -> bool:
         is_new = await db.add_user(u.id, u.first_name or "", u.username or "")
         if is_new:
             uname = f"@{u.username}" if u.username else "N/A"
-            await send_log(
-                client,
-                f"🆕 **New User Joined**\n\n"
-                f"👤 **Name:** {u.first_name}\n"
-                f"🆔 **ID:** `{u.id}`\n"
-                f"🔗 **Username:** {uname}",
+            asyncio.create_task(
+                send_log(
+                    client,
+                    f"🆕 **New User Joined**\n\n"
+                    f"👤 **Name:** {u.first_name}\n"
+                    f"🆔 **ID:** `{u.id}`\n"
+                    f"🔗 **Username:** {uname}",
+                )
             )
-        user = await db.get_user(u.id)
-        settings = await db.get_bot_settings()
+        user, settings = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
     except Exception as e:
         logger.error(f"DB access error: {e}")
         return True
@@ -266,11 +276,18 @@ def save_job_metadata(token: str, owner_id: int, archive_name: str, files: list[
 
 
 def load_job_metadata(token: str) -> dict | None:
+    if not token or "/" in token or "\\" in token or ".." in token:
+        return None
     meta_path = EXTRACT_DIR / token / ".meta.json"
     if not meta_path.exists():
         return None
     try:
-        return json.loads(meta_path.read_text(encoding="utf-8"))
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        # Enforce strict 2-hour expiry immediately
+        if time.time() - meta.get("created_at", 0) > 7200:
+            shutil.rmtree(EXTRACT_DIR / token, ignore_errors=True)
+            return None
+        return meta
     except Exception:
         return None
 
@@ -347,7 +364,6 @@ async def send_single_extracted_file(
 
 
 async def dump_extracted_files(client: Client, user, archive_name: str, out_dir: Path, files: list[dict], cloud_url: str):
-    """Dumps extracted files and job summary to the configured Dump Channel."""
     try:
         settings = await db.get_bot_settings()
         dump_ch = settings.get("dump_channel")
@@ -365,13 +381,13 @@ async def dump_extracted_files(client: Client, user, archive_name: str, out_dir:
         )
         await client.send_message(dump_ch, header, disable_web_page_preview=True)
 
+        tasks = []
         for f in files[:25]:
             fpath = out_dir / f["rel_path"]
             if fpath.is_file():
-                try:
-                    await send_single_extracted_file(client, dump_ch, fpath, f, upload_as_doc=True, prefix="")
-                except Exception as e:
-                    logger.warning(f"Dump file error ({f['name']}): {e}")
+                tasks.append(send_single_extracted_file(client, dump_ch, fpath, f, upload_as_doc=True, prefix=""))
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
         if len(files) > 25:
             await client.send_message(
@@ -392,6 +408,7 @@ async def finalize_extraction(
     file_size: int,
     out_dir: Path,
     token: str,
+    start_ts: float,
 ):
     files = collect_extracted_files(out_dir)
 
@@ -404,11 +421,9 @@ async def finalize_extraction(
         return
 
     save_job_metadata(token, message.from_user.id, file_name, files)
-    try:
-        await db.add_usage(message.from_user.id, file_size)
-    except Exception as e:
-        logger.error(f"DB add_usage error: {e}")
+    asyncio.create_task(db.add_usage(message.from_user.id, file_size))
 
+    elapsed = max(0.1, time.perf_counter() - start_ts)
     total_size = human_size(sum(f["size"] for f in files))
     cloud_url = f"{BASE_URL}/files/{token}"
 
@@ -419,15 +434,15 @@ async def finalize_extraction(
         preview_lines += f"\n*...and {len(files) - 6} more files*"
 
     await status_msg.edit_text(
-        f"⚡ **Extracted in Record Time!**\n\n"
+        f"⚡ **Extracted in {elapsed:.2f}s!**\n\n"
         f"📦 **Archive:** `{file_name}`\n"
         f"📂 **Total Files:** `{len(files)}`\n"
         f"💾 **Total Extracted Size:** `{total_size}`\n\n"
         f"📋 **Files Preview:**\n{preview_lines}\n\n"
         f"👇 **Select an option below:**\n"
-        f"• **📥 Download All** — Fast batch delivery of all files in Telegram\n"
-        f"• **☁️ Cloud Download** — Open web page with direct & `.ZIP` download\n"
-        f"• **📋 View & Pick** — Browse and pick specific files",
+        f"• **📥 Download All** — Fast batch delivery in Telegram\n"
+        f"• **☁️ Cloud Download** — View, preview & download any file online\n"
+        f"• **📋 View & Pick** — Pick individual files in Telegram",
         reply_markup=main_extraction_keyboard(token, len(files)),
         disable_web_page_preview=True,
     )
@@ -436,7 +451,7 @@ async def finalize_extraction(
     asyncio.create_task(
         send_log(
             client,
-            f"📦 **Archive Extracted**\n\n"
+            f"📦 **Archive Extracted ({elapsed:.2f}s)**\n\n"
             f"👤 **User:** {message.from_user.first_name} (`{message.from_user.id}`)\n"
             f"📄 **Archive:** `{file_name}` (`{human_size(file_size)}`)\n"
             f"📂 **Extracted Files:** `{len(files)}` (`{total_size}`)\n"
@@ -447,7 +462,7 @@ async def finalize_extraction(
 
 async def cleanup_old_jobs():
     while True:
-        await asyncio.sleep(900)
+        await asyncio.sleep(600)
         now = time.time()
         for folder in EXTRACT_DIR.iterdir():
             if folder.is_dir():
@@ -460,8 +475,7 @@ async def cleanup_old_jobs():
 
 # ================= ADMIN PANEL UI BUILDER =================
 async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
-    s = await db.get_stats()
-    cfg = await db.get_bot_settings()
+    s, cfg = await asyncio.gather(db.get_stats(), db.get_bot_settings())
 
     fsub_channels = cfg.get("fsub_channels", [])
     fsub_status = "✅ Active" if (cfg.get("fsub_enabled") and fsub_channels) else "❌ Off"
@@ -557,8 +571,7 @@ async def start_cmd(client: Client, message: Message):
         return
 
     u = message.from_user
-    user = await db.get_user(u.id)
-    cfg = await db.get_bot_settings()
+    user, cfg = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
     limit_mb = int(cfg.get("daily_limit_mb", 20))
     limit_bytes = limit_mb * 1024 * 1024
 
@@ -569,8 +582,8 @@ async def start_cmd(client: Client, message: Message):
 
     text = (
         f"👋 **Welcome, {u.first_name}!**\n\n"
-        f"⚡ **Fast Unzip & Cloud Downloader Bot**\n"
-        f"Send any archive file (including password-protected archives) to extract it with **One-Tap Download All** and a **High-Speed Cloud Download Page**.\n\n"
+        f"⚡ **Turbo Unzip & Cloud Downloader Bot**\n"
+        f"Send any archive file (including password-protected archives) to extract it instantly with **One-Tap Download All** and a **Universal Cloud File Viewer**.\n\n"
         f"📦 **Supported Formats:**\n"
         f"`.zip` `.rar` `.7z` `.tar` `.tar.gz` `.tgz` `.tar.bz2` `.tar.xz` `.gz` `.iso`\n\n"
         f"📊 **Daily Limit:** `{limit_display}`\n"
@@ -614,8 +627,7 @@ async def myquota_cmd(client: Client, message: Message):
     if not await enforce_access(client, message):
         return
     u = message.from_user
-    user = await db.get_user(u.id)
-    cfg = await db.get_bot_settings()
+    user, cfg = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
     limit_mb = int(cfg.get("daily_limit_mb", 20))
     limit_bytes = limit_mb * 1024 * 1024
     is_admin = u.id in ADMIN_IDS
@@ -665,6 +677,7 @@ async def handle_document(client: Client, message: Message):
     if not await enforce_access(client, message):
         return
 
+    start_ts = time.perf_counter()
     u = message.from_user
     doc = message.document
     file_name = doc.file_name or "archive.zip"
@@ -689,7 +702,7 @@ async def handle_document(client: Client, message: Message):
         return
 
     status_msg = await message.reply_text(
-        f"⬇️ **Downloading...** `{file_name}` (`{human_size(file_size)}`)"
+        f"⚡ **Downloading...** `{file_name}` (`{human_size(file_size)}`)"
     )
 
     token = secrets.token_urlsafe(10)
@@ -702,12 +715,12 @@ async def handle_document(client: Client, message: Message):
         await status_msg.edit_text(f"❌ **Download Failed:** `{e}`")
         return
 
-    await status_msg.edit_text("⚙️ **Extracting archive...**")
+    await status_msg.edit_text("⚙️ **Extracting archive at turbo speed...**")
 
     status, err = await asyncio.to_thread(extract_archive_sync, archive_path, out_dir, "")
 
     if status == "ok":
-        await finalize_extraction(client, message, status_msg, archive_path, file_name, file_size, out_dir, token)
+        await finalize_extraction(client, message, status_msg, archive_path, file_name, file_size, out_dir, token, start_ts)
     elif status == "need_password":
         PENDING_PASSWORDS[u.id] = {
             "archive_path": archive_path,
@@ -868,10 +881,8 @@ async def cb_handler(client: Client, cb: CallbackQuery):
             pass
         return
 
-    # General Menu Callbacks
     if data == "my_quota":
-        user = await db.get_user(u.id)
-        cfg = await db.get_bot_settings()
+        user, cfg = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
         limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
         is_admin = u.id in ADMIN_IDS
         used = human_size(user.get("daily_used", 0))
@@ -908,7 +919,7 @@ async def cb_handler(client: Client, cb: CallbackQuery):
                 preview_lines += f"\n*...and {len(files) - 6} more files*"
 
             await cb.message.edit_text(
-                f"⚡ **Extracted in Record Time!**\n\n"
+                f"⚡ **Extracted & Ready!**\n\n"
                 f"📦 **Archive:** `{meta['archive_name']}`\n"
                 f"📂 **Total Files:** `{meta['total_files']}`\n"
                 f"💾 **Total Extracted Size:** `{meta['total_size']}`\n\n"
@@ -956,20 +967,20 @@ async def cb_handler(client: Client, cb: CallbackQuery):
                 await cb.answer("⏳ Already sending all files for you!", show_alert=True)
                 return
 
-            await cb.answer("📥 Fast batch sending started...")
+            await cb.answer("⚡ Turbo batch sending started...")
             ACTIVE_DL_ALL.add(u.id)
             user_doc = await db.get_user(u.id)
             upload_as_doc = user_doc.get("upload_as_doc", True)
             prefix = (user_doc.get("custom_prefix") or "").strip()
 
             prog = await cb.message.reply_text(
-                f"📥 **Fast Batch Sending (0/{len(files)})...**\n"
+                f"⚡ **Sending All Files (0/{len(files)})...**\n"
                 f"Send `/cancel` anytime to stop."
             )
 
             sent = 0
             try:
-                chunk_size = 3
+                chunk_size = 5
                 for i in range(0, len(files), chunk_size):
                     if u.id not in ACTIVE_DL_ALL:
                         await prog.edit_text(f"🛑 **Stopped ({sent}/{len(files)} sent).**")
@@ -998,12 +1009,11 @@ async def cb_handler(client: Client, cb: CallbackQuery):
 
                     try:
                         await prog.edit_text(
-                            f"📥 **Fast Batch Sending ({sent}/{len(files)})...**\n"
+                            f"⚡ **Sending All Files ({sent}/{len(files)})...**\n"
                             f"Send `/cancel` anytime to stop."
                         )
                     except Exception:
                         pass
-                    await asyncio.sleep(0.25)
 
                 await prog.edit_text(
                     f"✅ **All Done! Sent `{sent}/{len(files)}` files.**",
@@ -1015,17 +1025,16 @@ async def cb_handler(client: Client, cb: CallbackQuery):
                 ACTIVE_DL_ALL.discard(u.id)
 
 
-# ================= TEXT INPUT HANDLER (PASSWORDS + ADMIN/USER PROMPTS) =================
+# ================= TEXT INPUT HANDLER =================
 @app.on_message(
     filters.text
     & filters.private
-    & ~filters.command(["start", "admin", "settings", "usettings", "myquota", "cancel", "stats", "broadcast", "ban", "unban"])
+    & ~filters.command(["start", "admin", "settings", "usettings", "myquota", "cancel", "stats", "broadcast"])
 )
 async def handle_text_inputs(client: Client, message: Message):
     uid = message.from_user.id
     text = message.text.strip()
 
-    # 1. Admin interactive prompts
     if uid in ADMIN_INPUT_STATE and uid in ADMIN_IDS:
         state = ADMIN_INPUT_STATE.pop(uid)
 
@@ -1108,7 +1117,6 @@ async def handle_text_inputs(client: Client, message: Message):
             await message.reply_text(f"✅ User `{target_id}` {'banned' if is_ban else 'unbanned'}.")
             return
 
-    # 2. User custom prefix prompt
     if uid in USER_INPUT_STATE:
         state = USER_INPUT_STATE.pop(uid)
         if state == "set_prefix":
@@ -1117,8 +1125,8 @@ async def handle_text_inputs(client: Client, message: Message):
             await message.reply_text(f"✅ **Custom prefix set to:** `{clean_prefix}`")
             return
 
-    # 3. Password input for locked archive
     if uid in PENDING_PASSWORDS:
+        start_ts = time.perf_counter()
         job = PENDING_PASSWORDS[uid]
         status_msg = await message.reply_text("🔓 **Unlocking & extracting...**")
 
@@ -1137,6 +1145,7 @@ async def handle_text_inputs(client: Client, message: Message):
                 job["file_size"],
                 job["out_dir"],
                 job["token"],
+                start_ts,
             )
         elif status == "wrong_password":
             await status_msg.edit_text("❌ **Incorrect Password!** Try again or send `/cancel`.")
@@ -1175,7 +1184,7 @@ async def broadcast_cmd(client: Client, message: Message):
         try:
             await message.reply_to_message.copy(uid)
             sent += 1
-            await asyncio.sleep(0.04)
+            await asyncio.sleep(0.03)
         except FloodWait as fw:
             await asyncio.sleep(fw.value + 1)
         except Exception:
@@ -1183,24 +1192,34 @@ async def broadcast_cmd(client: Client, message: Message):
     await prog.edit_text(f"✅ **Broadcast Done!**\n📤 Sent: `{sent}` | ❌ Failed: `{failed}`")
 
 
-# ================= WEB SERVER (STREAMING CLOUD DOWNLOADS + ZIP ALL) =================
+# ================= WEB SERVER (UNIVERSAL VIEWER + CLOUD DOWNLOADS + INSTANT 404) =================
+def render_404_page() -> web.Response:
+    bot_url = f"https://t.me/{BOT_USERNAME}" if BOT_USERNAME else "https://t.me/"
+    template = jinja_env.get_template("404.html")
+    html = template.render(bot_url=bot_url)
+    return web.Response(
+        text=html,
+        status=404,
+        content_type="text/html",
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
+
+
 async def health_check(request: web.Request):
-    return web.Response(text="Fast Unzip Cloud Bot is Running!", content_type="text/plain")
+    return web.Response(text="Turbo Unzip Cloud Bot is Running!", content_type="text/plain")
 
 
 async def files_page(request: web.Request):
-    token = request.match_info["token"]
+    token = request.match_info.get("token", "")
     meta = load_job_metadata(token)
 
     if not meta:
-        return web.Response(
-            text="<h2 style='font-family:sans-serif;text-align:center;margin-top:80px;color:#0f172a;background:#f8fafc;'>404 — Cloud Link Expired or Not Found</h2>",
-            status=404,
-            content_type="text/html",
-        )
+        return render_404_page()
 
     for f in meta["files"]:
-        f["dl_url"] = f"/dl/{token}/{quote(f['rel_path'])}"
+        encoded_rel = quote(f["rel_path"])
+        f["dl_url"] = f"/dl/{token}/{encoded_rel}"
+        f["view_url"] = f"/view/{token}/{encoded_rel}"
 
     template = jinja_env.get_template("index.html")
     html = template.render(
@@ -1210,21 +1229,30 @@ async def files_page(request: web.Request):
         zip_all_url=f"/zipall/{token}",
         files=meta["files"],
     )
-    return web.Response(text=html, content_type="text/html")
+    return web.Response(
+        text=html,
+        content_type="text/html",
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
 
 
-async def stream_file_response(request: web.Request, file_path: Path, download_name: str):
-    """Stream file in chunks via aiohttp so large downloads stay fast and non-blocking."""
+async def stream_file_response(request: web.Request, file_path: Path, filename: str, inline: bool = False):
+    mime_type, _ = mimetypes.guess_type(filename)
+    if not mime_type:
+        mime_type = "application/octet-stream"
+
+    disposition = f'inline; filename="{filename}"' if inline else f'attachment; filename="{filename}"'
     resp = web.StreamResponse(
         status=200,
         headers={
-            "Content-Type": "application/octet-stream",
-            "Content-Disposition": f'attachment; filename="{download_name}"',
+            "Content-Type": mime_type if inline else "application/octet-stream",
+            "Content-Disposition": disposition,
             "Content-Length": str(file_path.stat().st_size),
+            "Accept-Ranges": "bytes",
         },
     )
     await resp.prepare(request)
-    chunk_size = 256 * 1024  # 256 KB chunks
+    chunk_size = 512 * 1024  # 512 KB chunks for fast streaming
     with open(file_path, "rb") as f:
         while True:
             chunk = f.read(chunk_size)
@@ -1236,16 +1264,33 @@ async def stream_file_response(request: web.Request, file_path: Path, download_n
 
 
 async def download_file(request: web.Request):
-    token = request.match_info["token"]
-    rel_path = request.match_info["filepath"]
+    token = request.match_info.get("token", "")
+    rel_path = request.match_info.get("filepath", "")
+    if not load_job_metadata(token):
+        return render_404_page()
 
     base_dir = (EXTRACT_DIR / token).resolve()
     target = (base_dir / rel_path).resolve()
 
     if not str(target).startswith(str(base_dir)) or not target.is_file():
-        return web.Response(text="File not found or expired.", status=404)
+        return render_404_page()
 
-    return await stream_file_response(request, target, target.name)
+    return await stream_file_response(request, target, target.name, inline=False)
+
+
+async def view_file_inline(request: web.Request):
+    token = request.match_info.get("token", "")
+    rel_path = request.match_info.get("filepath", "")
+    if not load_job_metadata(token):
+        return render_404_page()
+
+    base_dir = (EXTRACT_DIR / token).resolve()
+    target = (base_dir / rel_path).resolve()
+
+    if not str(target).startswith(str(base_dir)) or not target.is_file():
+        return render_404_page()
+
+    return await stream_file_response(request, target, target.name, inline=True)
 
 
 def create_bundle_zip_sync(base_dir: Path, zip_path: Path, files: list[dict]):
@@ -1258,26 +1303,41 @@ def create_bundle_zip_sync(base_dir: Path, zip_path: Path, files: list[dict]):
 
 
 async def download_all_zip(request: web.Request):
-    token = request.match_info["token"]
+    token = request.match_info.get("token", "")
     meta = load_job_metadata(token)
     if not meta:
-        return web.Response(text="Link expired or not found.", status=404)
+        return render_404_page()
 
     base_dir = (EXTRACT_DIR / token).resolve()
     bundle_path = base_dir / f".bundle_{token}.zip"
 
     await asyncio.to_thread(create_bundle_zip_sync, base_dir, bundle_path, meta["files"])
     clean_name = Path(meta["archive_name"]).stem + "_extracted.zip"
-    return await stream_file_response(request, bundle_path, clean_name)
+    return await stream_file_response(request, bundle_path, clean_name, inline=False)
+
+
+@web.middleware
+async def custom_404_middleware(request: web.Request, handler):
+    try:
+        resp = await handler(request)
+        if resp.status == 404:
+            return render_404_page()
+        return resp
+    except (web.HTTPNotFound, web.HTTPException) as exc:
+        if getattr(exc, "status", 404) == 404:
+            return render_404_page()
+        raise
 
 
 async def start_services():
+    global BOT_USERNAME
     await db.ping_db()
 
-    web_app = web.Application()
+    web_app = web.Application(middlewares=[custom_404_middleware])
     web_app.router.add_get("/", health_check)
     web_app.router.add_get("/files/{token}", files_page)
     web_app.router.add_get("/dl/{token}/{filepath:.+}", download_file)
+    web_app.router.add_get("/view/{token}/{filepath:.+}", view_file_inline)
     web_app.router.add_get("/zipall/{token}", download_all_zip)
 
     runner = web.AppRunner(web_app)
@@ -1290,6 +1350,7 @@ async def start_services():
 
     await app.start()
     me = await app.get_me()
+    BOT_USERNAME = me.username or ""
     logger.info(f"Bot @{me.username} (ID: {me.id}) started successfully!")
     await idle()
     await app.stop()
