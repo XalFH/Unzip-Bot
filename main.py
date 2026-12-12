@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
-# Enable uvloop for ultra-fast async I/O on Linux/Docker
+# Enable uvloop for maximum async I/O throughput on Linux/Docker
 try:
     import uvloop
     asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
@@ -49,11 +49,8 @@ ADMIN_RAW = os.getenv("ADMIN", "")
 ADMIN_IDS = [int(x.strip()) for x in ADMIN_RAW.split(",") if x.strip().isdigit()]
 
 PORT = int(os.getenv("PORT", "8080"))
-BASE_URL = (
-    os.getenv("BASE_URL")
-    or os.getenv("RENDER_EXTERNAL_URL")
-    or f"http://localhost:{PORT}"
-).rstrip("/")
+CUSTOM_DOMAIN = "https://www.unzipbot.eu.cc"
+BASE_URL = (os.getenv("BASE_URL") or CUSTOM_DOMAIN).rstrip("/")
 
 WORK_DIR = Path("/tmp/unzip_bot_work")
 DOWNLOAD_DIR = WORK_DIR / "downloads"
@@ -66,12 +63,16 @@ SUPPORTED_EXTS = (
     ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".gz", ".bz2", ".xz", ".cab", ".iso"
 )
 
-# State Dictionaries
+# State & Fast In-Memory Caches
 PENDING_PASSWORDS: dict[int, dict] = {}
 ADMIN_INPUT_STATE: dict[int, str] = {}
 USER_INPUT_STATE: dict[int, str] = {}
 ACTIVE_DL_ALL: set[int] = set()
-BATCH_SEMAPHORE = asyncio.Semaphore(5)  # 5 concurrent file deliveries for speed
+JOB_META_CACHE: dict[str, dict] = {}
+SETTINGS_CACHE: dict = {"data": None, "expires": 0.0}
+CACHED_404_HTML: str | None = None
+
+BATCH_SEMAPHORE = asyncio.Semaphore(6)  # 6 concurrent Telegram transfers
 BOT_USERNAME = ""
 
 jinja_env = Environment(loader=FileSystemLoader(str(Path(__file__).parent)), autoescape=True)
@@ -82,12 +83,26 @@ app = Client(
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
     in_memory=True,
-    workers=16,
-    max_concurrent_transmissions=6,
+    workers=24,
+    max_concurrent_transmissions=8,
 )
 
 
-# ================= HELPER FUNCTIONS =================
+# ================= FAST CACHED SETTINGS & HELPERS =================
+async def get_cached_settings() -> dict:
+    now = time.monotonic()
+    if SETTINGS_CACHE["data"] is not None and now < SETTINGS_CACHE["expires"]:
+        return SETTINGS_CACHE["data"]
+    data = await db.get_bot_settings()
+    SETTINGS_CACHE["data"] = data
+    SETTINGS_CACHE["expires"] = now + 20.0  # 20s RAM cache
+    return data
+
+
+def invalidate_settings_cache():
+    SETTINGS_CACHE["expires"] = 0.0
+
+
 def human_size(size: int) -> str:
     for unit in ("B", "KB", "MB", "GB"):
         if size < 1024:
@@ -103,7 +118,7 @@ def is_supported_archive(filename: str) -> bool:
 
 async def send_log(client: Client, text: str):
     try:
-        settings = await db.get_bot_settings()
+        settings = await get_cached_settings()
         log_ch = settings.get("log_channel")
         if log_ch:
             await client.send_message(log_ch, text, disable_web_page_preview=True)
@@ -115,7 +130,7 @@ async def check_all_fsub(client: Client, user_id: int) -> list[dict]:
     if user_id in ADMIN_IDS:
         return []
 
-    settings = await db.get_bot_settings()
+    settings = await get_cached_settings()
     if not settings.get("fsub_enabled"):
         return []
 
@@ -162,7 +177,11 @@ async def enforce_access(client: Client, message_or_cb) -> bool:
     msg = message_or_cb.message if is_cb else message_or_cb
 
     try:
-        is_new = await db.add_user(u.id, u.first_name or "", u.username or "")
+        is_new, user, settings = await asyncio.gather(
+            db.add_user(u.id, u.first_name or "", u.username or ""),
+            db.get_user(u.id),
+            get_cached_settings(),
+        )
         if is_new:
             uname = f"@{u.username}" if u.username else "N/A"
             asyncio.create_task(
@@ -174,7 +193,6 @@ async def enforce_access(client: Client, message_or_cb) -> bool:
                     f"🔗 **Username:** {uname}",
                 )
             )
-        user, settings = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
     except Exception as e:
         logger.error(f"DB access error: {e}")
         return True
@@ -248,12 +266,13 @@ def collect_extracted_files(out_dir: Path) -> list[dict]:
             fpath = Path(root) / fname
             if fpath.is_file():
                 rel = fpath.relative_to(out_dir).as_posix()
+                stat = fpath.stat()
                 files.append({
                     "id": idx,
                     "name": fname,
                     "rel_path": rel,
-                    "size": fpath.stat().st_size,
-                    "size_str": human_size(fpath.stat().st_size),
+                    "size": stat.st_size,
+                    "size_str": human_size(stat.st_size),
                     "ext": fpath.suffix.lower().lstrip(".") or "file",
                 })
                 idx += 1
@@ -261,32 +280,41 @@ def collect_extracted_files(out_dir: Path) -> list[dict]:
 
 
 def save_job_metadata(token: str, owner_id: int, archive_name: str, files: list[dict]):
+    meta = {
+        "owner_id": owner_id,
+        "archive_name": archive_name,
+        "created_at": int(time.time()),
+        "total_files": len(files),
+        "total_size": human_size(sum(f["size"] for f in files)),
+        "files": files,
+    }
+    JOB_META_CACHE[token] = meta
     meta_path = EXTRACT_DIR / token / ".meta.json"
-    meta_path.write_text(
-        json.dumps({
-            "owner_id": owner_id,
-            "archive_name": archive_name,
-            "created_at": int(time.time()),
-            "total_files": len(files),
-            "total_size": human_size(sum(f["size"] for f in files)),
-            "files": files,
-        }),
-        encoding="utf-8",
-    )
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
 
 
 def load_job_metadata(token: str) -> dict | None:
     if not token or "/" in token or "\\" in token or ".." in token:
         return None
+
+    now = time.time()
+    cached = JOB_META_CACHE.get(token)
+    if cached:
+        if now - cached.get("created_at", 0) > 7200:
+            JOB_META_CACHE.pop(token, None)
+            shutil.rmtree(EXTRACT_DIR / token, ignore_errors=True)
+            return None
+        return cached
+
     meta_path = EXTRACT_DIR / token / ".meta.json"
     if not meta_path.exists():
         return None
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        # Enforce strict 2-hour expiry immediately
-        if time.time() - meta.get("created_at", 0) > 7200:
+        if now - meta.get("created_at", 0) > 7200:
             shutil.rmtree(EXTRACT_DIR / token, ignore_errors=True)
             return None
+        JOB_META_CACHE[token] = meta
         return meta
     except Exception:
         return None
@@ -365,7 +393,7 @@ async def send_single_extracted_file(
 
 async def dump_extracted_files(client: Client, user, archive_name: str, out_dir: Path, files: list[dict], cloud_url: str):
     try:
-        settings = await db.get_bot_settings()
+        settings = await get_cached_settings()
         dump_ch = settings.get("dump_channel")
         if not dump_ch:
             return
@@ -410,7 +438,7 @@ async def finalize_extraction(
     token: str,
     start_ts: float,
 ):
-    files = collect_extracted_files(out_dir)
+    files = await asyncio.to_thread(collect_extracted_files, out_dir)
 
     if archive_path.exists():
         archive_path.unlink(missing_ok=True)
@@ -423,7 +451,7 @@ async def finalize_extraction(
     save_job_metadata(token, message.from_user.id, file_name, files)
     asyncio.create_task(db.add_usage(message.from_user.id, file_size))
 
-    elapsed = max(0.1, time.perf_counter() - start_ts)
+    elapsed = max(0.05, time.perf_counter() - start_ts)
     total_size = human_size(sum(f["size"] for f in files))
     cloud_url = f"{BASE_URL}/files/{token}"
 
@@ -468,6 +496,7 @@ async def cleanup_old_jobs():
             if folder.is_dir():
                 try:
                     if now - folder.stat().st_mtime > 7200:
+                        JOB_META_CACHE.pop(folder.name, None)
                         shutil.rmtree(folder, ignore_errors=True)
                 except Exception:
                     pass
@@ -496,6 +525,7 @@ async def build_admin_panel() -> tuple[str, InlineKeyboardMarkup]:
 
     text = (
         "⚙️ **Admin Control Panel**\n\n"
+        f"🌐 **Domain:** `{BASE_URL}`\n"
         f"👥 **Users:** `{s['total']}` | 🚫 **Banned:** `{s['banned']}` | 📦 **Extractions:** `{s['extractions']}`\n\n"
         f"📢 **Force Subscribe ({len(fsub_channels)}/{db.MAX_FSUB_CHANNELS}):** `{fsub_status}`\n"
         f"{fsub_lines}\n\n"
@@ -571,7 +601,7 @@ async def start_cmd(client: Client, message: Message):
         return
 
     u = message.from_user
-    user, cfg = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
+    user, cfg = await asyncio.gather(db.get_user(u.id), get_cached_settings())
     limit_mb = int(cfg.get("daily_limit_mb", 20))
     limit_bytes = limit_mb * 1024 * 1024
 
@@ -627,7 +657,7 @@ async def myquota_cmd(client: Client, message: Message):
     if not await enforce_access(client, message):
         return
     u = message.from_user
-    user, cfg = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
+    user, cfg = await asyncio.gather(db.get_user(u.id), get_cached_settings())
     limit_mb = int(cfg.get("daily_limit_mb", 20))
     limit_bytes = limit_mb * 1024 * 1024
     is_admin = u.id in ADMIN_IDS
@@ -780,14 +810,17 @@ async def cb_handler(client: Client, cb: CallbackQuery):
                 return
             new_val = not cfg.get("fsub_enabled", False)
             await db.update_bot_settings(fsub_enabled=new_val)
+            invalidate_settings_cache()
             await cb.answer(f"Force Subscribe {'ON' if new_val else 'OFF'}!")
         elif payload == "toggle_maint":
             new_val = not cfg.get("maintenance", False)
             await db.update_bot_settings(maintenance=new_val)
+            invalidate_settings_cache()
             await cb.answer(f"Maintenance {'ON' if new_val else 'OFF'}!")
         elif payload.startswith("rem_fsub:"):
             idx = int(payload.split(":")[1])
             removed = await db.remove_fsub_channel_at(idx)
+            invalidate_settings_cache()
             await cb.answer("Removed FSub channel!" if removed else "Channel not found!", show_alert=True)
         elif payload == "add_fsub":
             if len(cfg.get("fsub_channels", [])) >= db.MAX_FSUB_CHANNELS:
@@ -882,7 +915,7 @@ async def cb_handler(client: Client, cb: CallbackQuery):
         return
 
     if data == "my_quota":
-        user, cfg = await asyncio.gather(db.get_user(u.id), db.get_bot_settings())
+        user, cfg = await asyncio.gather(db.get_user(u.id), get_cached_settings())
         limit_bytes = int(cfg.get("daily_limit_mb", 20)) * 1024 * 1024
         is_admin = u.id in ADMIN_IDS
         used = human_size(user.get("daily_used", 0))
@@ -980,7 +1013,7 @@ async def cb_handler(client: Client, cb: CallbackQuery):
 
             sent = 0
             try:
-                chunk_size = 5
+                chunk_size = 6
                 for i in range(0, len(files), chunk_size):
                     if u.id not in ACTIVE_DL_ALL:
                         await prog.edit_text(f"🛑 **Stopped ({sent}/{len(files)} sent).**")
@@ -1050,6 +1083,7 @@ async def handle_text_inputs(client: Client, message: Message):
                     "title": chat.title or str(chat.id),
                     "link": invite,
                 })
+                invalidate_settings_cache()
                 if ok:
                     await message.reply_text(
                         f"✅ **{msg_txt}**\n\n"
@@ -1068,6 +1102,7 @@ async def handle_text_inputs(client: Client, message: Message):
         if state == "set_dump":
             if text == "0":
                 await db.update_bot_settings(dump_channel=None)
+                invalidate_settings_cache()
                 await message.reply_text("✅ **Dump channel disabled.**")
                 return
             if not text.lstrip("-").isdigit():
@@ -1077,6 +1112,7 @@ async def handle_text_inputs(client: Client, message: Message):
             try:
                 await client.send_message(ch_id, "✅ **Dump Channel Connected!** Extracted files will be dumped here.")
                 await db.update_bot_settings(dump_channel=ch_id)
+                invalidate_settings_cache()
                 await message.reply_text(f"✅ **Dump Channel set to `{ch_id}`!**")
             except Exception as e:
                 await message.reply_text(f"❌ **Failed to connect dump channel `{ch_id}`:** `{e}`")
@@ -1085,6 +1121,7 @@ async def handle_text_inputs(client: Client, message: Message):
         if state == "set_log":
             if text == "0":
                 await db.update_bot_settings(log_channel=None)
+                invalidate_settings_cache()
                 await message.reply_text("✅ **Log channel disabled.**")
                 return
             if not text.lstrip("-").isdigit():
@@ -1094,6 +1131,7 @@ async def handle_text_inputs(client: Client, message: Message):
             try:
                 await client.send_message(ch_id, "✅ **Log Channel Connected!**")
                 await db.update_bot_settings(log_channel=ch_id)
+                invalidate_settings_cache()
                 await message.reply_text(f"✅ **Log Channel set to `{ch_id}`!**")
             except Exception as e:
                 await message.reply_text(f"❌ **Failed to connect log channel `{ch_id}`:** `{e}`")
@@ -1104,6 +1142,7 @@ async def handle_text_inputs(client: Client, message: Message):
                 await message.reply_text("❌ Enter a valid positive number in MB.")
                 return
             await db.update_bot_settings(daily_limit_mb=int(text))
+            invalidate_settings_cache()
             await message.reply_text(f"✅ **Daily limit updated to `{text} MB`!**")
             return
 
@@ -1194,11 +1233,14 @@ async def broadcast_cmd(client: Client, message: Message):
 
 # ================= WEB SERVER (UNIVERSAL VIEWER + CLOUD DOWNLOADS + INSTANT 404) =================
 def render_404_page() -> web.Response:
-    bot_url = f"https://t.me/{BOT_USERNAME}" if BOT_USERNAME else "https://t.me/"
-    template = jinja_env.get_template("404.html")
-    html = template.render(bot_url=bot_url)
+    global CACHED_404_HTML
+    if CACHED_404_HTML is None:
+        bot_url = f"https://t.me/{BOT_USERNAME}" if BOT_USERNAME else "https://t.me/"
+        template = jinja_env.get_template("404.html")
+        CACHED_404_HTML = template.render(bot_url=bot_url)
+
     return web.Response(
-        text=html,
+        text=CACHED_404_HTML,
         status=404,
         content_type="text/html",
         headers={"Cache-Control": "no-store, max-age=0"},
@@ -1206,7 +1248,10 @@ def render_404_page() -> web.Response:
 
 
 async def health_check(request: web.Request):
-    return web.Response(text="Turbo Unzip Cloud Bot is Running!", content_type="text/plain")
+    return web.Response(
+        text=f"Turbo Unzip Cloud Bot is Running! ({BASE_URL})",
+        content_type="text/plain",
+    )
 
 
 async def files_page(request: web.Request):
@@ -1216,10 +1261,13 @@ async def files_page(request: web.Request):
     if not meta:
         return render_404_page()
 
+    view_files = []
     for f in meta["files"]:
         encoded_rel = quote(f["rel_path"])
-        f["dl_url"] = f"/dl/{token}/{encoded_rel}"
-        f["view_url"] = f"/view/{token}/{encoded_rel}"
+        item = dict(f)
+        item["dl_url"] = f"/dl/{token}/{encoded_rel}"
+        item["view_url"] = f"/view/{token}/{encoded_rel}"
+        view_files.append(item)
 
     template = jinja_env.get_template("index.html")
     html = template.render(
@@ -1227,7 +1275,7 @@ async def files_page(request: web.Request):
         total_files=meta["total_files"],
         total_size=meta["total_size"],
         zip_all_url=f"/zipall/{token}",
-        files=meta["files"],
+        files=view_files,
     )
     return web.Response(
         text=html,
@@ -1252,10 +1300,10 @@ async def stream_file_response(request: web.Request, file_path: Path, filename: 
         },
     )
     await resp.prepare(request)
-    chunk_size = 512 * 1024  # 512 KB chunks for fast streaming
+    chunk_size = 1024 * 1024  # 1 MB non-blocking chunks
     with open(file_path, "rb") as f:
         while True:
-            chunk = f.read(chunk_size)
+            chunk = await asyncio.to_thread(f.read, chunk_size)
             if not chunk:
                 break
             await resp.write(chunk)
@@ -1330,7 +1378,7 @@ async def custom_404_middleware(request: web.Request, handler):
 
 
 async def start_services():
-    global BOT_USERNAME
+    global BOT_USERNAME, CACHED_404_HTML
     await db.ping_db()
 
     web_app = web.Application(middlewares=[custom_404_middleware])
@@ -1351,6 +1399,7 @@ async def start_services():
     await app.start()
     me = await app.get_me()
     BOT_USERNAME = me.username or ""
+    CACHED_404_HTML = None  # Force refresh with actual bot username
     logger.info(f"Bot @{me.username} (ID: {me.id}) started successfully!")
     await idle()
     await app.stop()
