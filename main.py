@@ -49,7 +49,7 @@ ADMIN_RAW = os.getenv("ADMIN", "")
 ADMIN_IDS = [int(x.strip()) for x in ADMIN_RAW.split(",") if x.strip().isdigit()]
 
 PORT = int(os.getenv("PORT", "8080"))
-CUSTOM_DOMAIN = "https://www.unzipbot.eu.cc"
+CUSTOM_DOMAIN = "https://www.unzip.devs.surf"
 BASE_URL = (os.getenv("BASE_URL") or CUSTOM_DOMAIN).rstrip("/")
 
 WORK_DIR = Path("/tmp/unzip_bot_work")
